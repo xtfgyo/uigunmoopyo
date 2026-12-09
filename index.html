@@ -420,4 +420,454 @@ let tomorrowAttendance={};
 let tomorrowPlaces={};
 let activeStatusTargetName=null;
 let activePlaceTarget=null;
-let lastSyncedSnapshot
+let lastSyncedSnapshot='';
+let isApplyingRemote=false;
+
+function getLocalDateKey(offsetDays=0){
+ const d=new Date();
+ d.setDate(d.getDate()+offsetDays);
+ const y=d.getFullYear();
+ const m=String(d.getMonth()+1).padStart(2,'0');
+ const day=String(d.getDate()).padStart(2,'0');
+ return `${y}-${m}-${day}`;
+}
+
+function buildBoardPayload(){
+ return{
+  dateKey:getLocalDateKey(0),
+  todayAttendance,
+  todayPlaces,
+  tomorrowAttendance,
+  tomorrowPlaces,
+  updatedAt:Date.now()
+ };
+}
+
+function getDbRestUrl(){
+ const cleanBase=FIREBASE_DB_URL.trim().replace(/\/+$/,'');
+ if(!cleanBase)return '';
+ return `${cleanBase}${SYNC_NODE_PATH}`;
+}
+
+function pushRemoteState(){
+ const url=getDbRestUrl();
+ if(!url||isApplyingRemote)return;
+ const payload=buildBoardPayload();
+ const serialized=JSON.stringify({
+  dateKey:payload.dateKey,
+  todayAttendance:payload.todayAttendance,
+  todayPlaces:payload.todayPlaces,
+  tomorrowAttendance:payload.tomorrowAttendance,
+  tomorrowPlaces:payload.tomorrowPlaces
+ });
+ if(serialized===lastSyncedSnapshot)return;
+ lastSyncedSnapshot=serialized;
+
+ fetch(url,{
+  method:'PUT',
+  headers:{'Content-Type':'application/json'},
+  body:JSON.stringify(payload)
+ }).catch(()=>{});
+}
+
+function applyRemotePayload(data){
+ if(!data||typeof data!=='object')return;
+ const serialized=JSON.stringify({
+  dateKey:data.dateKey||getLocalDateKey(0),
+  todayAttendance:data.todayAttendance||{},
+  todayPlaces:data.todayPlaces||{},
+  tomorrowAttendance:data.tomorrowAttendance||{},
+  tomorrowPlaces:data.tomorrowPlaces||{}
+ });
+ if(serialized===lastSyncedSnapshot)return;
+ lastSyncedSnapshot=serialized;
+
+ isApplyingRemote=true;
+ todayAttendance=data.todayAttendance||{};
+ todayPlaces=data.todayPlaces||{};
+ tomorrowAttendance=data.tomorrowAttendance||{};
+ tomorrowPlaces=data.tomorrowPlaces||{};
+
+ localStorage.setItem(DATE_KEY,data.dateKey||getLocalDateKey(0));
+ localStorage.setItem(KEY,JSON.stringify(todayAttendance));
+ localStorage.setItem(PLACE_KEY,JSON.stringify(todayPlaces));
+ localStorage.setItem(TM_KEY,JSON.stringify(tomorrowAttendance));
+ localStorage.setItem(TM_PLACE_KEY,JSON.stringify(tomorrowPlaces));
+
+ checkAndRolloverDate(false);
+ closeAllMenus();
+ render();
+ isApplyingRemote=false;
+}
+
+function startRealtimeSync(){
+ const url=getDbRestUrl();
+ if(!url)return;
+
+ const pollOnce=async()=>{
+  try{
+   const res=await fetch(`${url}?t=${Date.now()}`,{cache:'no-store'});
+   if(!res.ok)return;
+   const json=await res.json();
+   if(json)applyRemotePayload(json);
+  }catch(e){}
+ };
+
+ pollOnce();
+ setInterval(pollOnce,2000);
+}
+
+function loadRawStore(){
+ try{todayAttendance=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){todayAttendance={}}
+ try{todayPlaces=JSON.parse(localStorage.getItem(PLACE_KEY))||{}}catch(e){todayPlaces={}}
+ try{tomorrowAttendance=JSON.parse(localStorage.getItem(TM_KEY))||{}}catch(e){tomorrowAttendance={}}
+ try{tomorrowPlaces=JSON.parse(localStorage.getItem(TM_PLACE_KEY))||{}}catch(e){tomorrowPlaces={}}
+}
+
+function save(shouldPushRemote=true){
+ localStorage.setItem(DATE_KEY,getLocalDateKey(0));
+ localStorage.setItem(KEY,JSON.stringify(todayAttendance));
+ localStorage.setItem(PLACE_KEY,JSON.stringify(todayPlaces));
+ localStorage.setItem(TM_KEY,JSON.stringify(tomorrowAttendance));
+ localStorage.setItem(TM_PLACE_KEY,JSON.stringify(tomorrowPlaces));
+ if(shouldPushRemote)pushRemoteState();
+}
+
+function checkAndRolloverDate(shouldPushRemote=true){
+ const currentKey=getLocalDateKey(0);
+ const savedKey=localStorage.getItem(DATE_KEY);
+ if(!savedKey){
+  localStorage.setItem(DATE_KEY,currentKey);
+  return false;
+ }
+ if(savedKey!==currentKey){
+  todayAttendance={...tomorrowAttendance};
+  todayPlaces=JSON.parse(JSON.stringify(tomorrowPlaces||{}));
+  tomorrowAttendance={};
+  tomorrowPlaces={};
+  isTomorrowMode=false;
+  save(shouldPushRemote);
+  return true;
+ }
+ return false;
+}
+
+loadRawStore();
+checkAndRolloverDate(false);
+
+function getActiveAttendance(){
+ return isTomorrowMode?tomorrowAttendance:todayAttendance;
+}
+
+function getActivePlaces(){
+ return isTomorrowMode?tomorrowPlaces:todayPlaces;
+}
+
+function sortByOrder(list,orderList){
+ return [...list].sort((a,b)=>orderList.indexOf(a)-orderList.indexOf(b));
+}
+
+function getNormalizedPlaces(name,placeType){
+ if(!placeType)return[];
+ const store=getActivePlaces();
+ const raw=store[name];
+ const list=Array.isArray(raw)?raw:(raw?[raw]:[]);
+ const validList=placeType==='interp'?interpPlaces:envPlaces;
+ const filtered=list.filter(item=>validList.includes(item));
+ return placeType==='env'?sortByOrder(filtered,envPlaces):filtered;
+}
+
+const statusMenu=document.getElementById('statusMenu');
+const statusOptionsBox=document.getElementById('statusOptions');
+const statusCustomInput=document.getElementById('statusCustomInput');
+const statusCustomApplyBtn=document.getElementById('statusCustomApplyBtn');
+const statusClearBtn=document.getElementById('statusClearBtn');
+
+const placeMenu=document.getElementById('placeMenu');
+const placeMenuTitle=document.getElementById('placeMenuTitle');
+const placeOptionsBox=document.getElementById('placeOptions');
+const placeClearBtn=document.getElementById('placeClearBtn');
+
+function closeAllMenus(){
+ statusMenu.classList.remove('open');
+ placeMenu.classList.remove('open');
+ activeStatusTargetName=null;
+ activePlaceTarget=null;
+}
+
+function positionMenu(menu,clientX,clientY,menuW,menuH){
+ const x=Math.min(clientX,window.innerWidth-menuW-12);
+ const y=Math.min(clientY,window.innerHeight-menuH-12);
+ menu.style.left=`${Math.max(12,x)}px`;
+ menu.style.top=`${Math.max(12,y)}px`;
+}
+
+function setPersonStatus(name,nextVal){
+ if(!name)return;
+ const att=getActiveAttendance();
+ const pl=getActivePlaces();
+ const trimmed=typeof nextVal==='string'?nextVal.trim():'';
+ if(trimmed){
+  att[name]=trimmed;
+ }else{
+  delete att[name];
+ }
+ if(trimmed!=='순찰'){
+  delete pl[name];
+ }
+ save();
+ closeAllMenus();
+ render();
+}
+
+function openStatusMenu(e,name,currentStatus){
+ e.preventDefault();
+ e.stopPropagation();
+ closeAllMenus();
+ activeStatusTargetName=name;
+ statusOptionsBox.className='popup-options';
+ statusOptionsBox.innerHTML='';
+
+ statuses.forEach(st=>{
+  const btn=document.createElement('button');
+  btn.type='button';
+  btn.className=currentStatus===st?'option-btn active':'option-btn';
+  btn.textContent=st;
+  btn.addEventListener('click',()=>setPersonStatus(name,st));
+  statusOptionsBox.append(btn);
+ });
+
+ statusCustomInput.value=currentStatus&&currentStatus!=='미지정'&&!statuses.includes(currentStatus)?currentStatus:'';
+
+ statusMenu.classList.add('open');
+ positionMenu(statusMenu,e.clientX,e.clientY,240,265);
+}
+
+statusCustomApplyBtn.addEventListener('click',()=>setPersonStatus(activeStatusTargetName,statusCustomInput.value));
+statusCustomInput.addEventListener('keydown',e=>{
+ if(e.key==='Enter'){e.preventDefault();setPersonStatus(activeStatusTargetName,statusCustomInput.value)}
+ if(e.key==='Escape'){closeAllMenus()}
+});
+statusClearBtn.addEventListener('click',()=>setPersonStatus(activeStatusTargetName,''));
+
+function renderPlaceOptions(){
+ if(!activePlaceTarget)return;
+ const {name,placeType}=activePlaceTarget;
+ const pl=getActivePlaces();
+ const currentList=getNormalizedPlaces(name,placeType);
+ const options=placeType==='interp'?interpPlaces:envPlaces;
+
+ placeOptionsBox.className=placeType==='interp'?'popup-options single-col':'popup-options';
+ placeOptionsBox.innerHTML='';
+
+ options.forEach(opt=>{
+  const isSelected=currentList.includes(opt);
+  const btn=document.createElement('button');
+  btn.type='button';
+  btn.className=isSelected?'option-btn active':'option-btn';
+  btn.textContent=opt;
+  btn.addEventListener('click',()=>{
+   if(placeType==='interp'){
+    pl[name]=isSelected?[]:[opt];
+    save();
+    closeAllMenus();
+    render();
+   }else{
+    const nextRaw=isSelected?currentList.filter(v=>v!==opt):[...currentList,opt];
+    const next=sortByOrder(nextRaw,envPlaces);
+    if(next.length)pl[name]=next;
+    else delete pl[name];
+    save();
+    renderPlaceOptions();
+    render();
+   }
+  });
+  placeOptionsBox.append(btn);
+ });
+}
+
+function openPlaceMenu(e,name,placeType){
+ e.preventDefault();
+ e.stopPropagation();
+ const att=getActiveAttendance();
+ if(!placeType||att[name]!=='순찰')return;
+ closeAllMenus();
+ activePlaceTarget={name,placeType};
+ placeMenuTitle.textContent=placeType==='env'?'순찰 구역 선택':'근무 장소 선택';
+ renderPlaceOptions();
+
+ placeMenu.classList.add('open');
+ positionMenu(placeMenu,e.clientX,e.clientY,240,placeType==='env'?230:175);
+}
+
+placeClearBtn.addEventListener('click',()=>{
+ if(!activePlaceTarget)return;
+ const pl=getActivePlaces();
+ delete pl[activePlaceTarget.name];
+ save();
+ closeAllMenus();
+ render();
+});
+
+document.addEventListener('click',e=>{
+ if(statusMenu.classList.contains('open')&&!statusMenu.contains(e.target)){
+  statusMenu.classList.remove('open');
+  activeStatusTargetName=null;
+ }
+ if(placeMenu.classList.contains('open')&&!placeMenu.contains(e.target)){
+  placeMenu.classList.remove('open');
+  activePlaceTarget=null;
+ }
+});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape')closeAllMenus();
+});
+
+function renderControls(){
+ const controls=document.getElementById('controls');
+ controls.innerHTML='';
+
+ const resetBtn=document.createElement('button');
+ resetBtn.className='danger';
+ resetBtn.type='button';
+ resetBtn.textContent=isTomorrowMode?'내일 상태 초기화':'오늘 상태 초기화';
+ resetBtn.addEventListener('click',()=>{
+  const msg=isTomorrowMode
+   ?'내일 미리선택한 모든 직원의 근무 상태와 공무직 장소를 초기화할까요?'
+   :'모든 직원의 근무 상태와 공무직 장소를 초기화할까요?';
+  if(confirm(msg)){
+   if(isTomorrowMode){
+    tomorrowAttendance={};
+    tomorrowPlaces={};
+   }else{
+    todayAttendance={};
+    todayPlaces={};
+   }
+   save();
+   render();
+  }
+ });
+
+ const modeBtn=document.createElement('button');
+ modeBtn.className='secondary';
+ modeBtn.type='button';
+ modeBtn.textContent=isTomorrowMode?'오늘 현황표로 돌아가기':'내일 근무현황 미리선택';
+ modeBtn.addEventListener('click',()=>{
+  closeAllMenus();
+  isTomorrowMode=!isTomorrowMode;
+  tick();
+  render();
+ });
+
+ controls.append(resetBtn,modeBtn);
+}
+
+function render(){
+ const att=getActiveAttendance();
+ const all=groups.flatMap(g=>g.names);
+ const presentCount=all.filter(name=>att[name]==='순찰').length;
+ const absentCount=all.length-presentCount;
+ const stats=document.getElementById('stats');
+ stats.innerHTML='';
+ [
+  {key:'present',label:'출근',count:presentCount},
+  {key:'absent',label:'미출근',count:absentCount}
+ ].forEach(item=>{
+  const box=document.createElement('div');
+  box.className='stat';
+  box.dataset.group=item.key;
+  const strong=document.createElement('strong');
+  strong.textContent=item.count;
+  const label=document.createElement('span');
+  label.textContent=item.label;
+  box.append(strong,label);
+  stats.append(box);
+ });
+
+ const root=document.getElementById('groups');
+ root.innerHTML='';
+ groups.forEach(g=>{
+  const section=document.createElement('section');
+  section.className='group';
+  const presentInGroup=g.names.filter(n=>att[n]==='순찰').length;
+  const head=document.createElement('div');
+  head.className='group-head';
+  const h=document.createElement('h2');
+  h.textContent=g.name;
+  const c=document.createElement('div');
+  c.className='group-count';
+  c.textContent=`${presentInGroup} / ${g.names.length}명 출근`;
+  head.append(h,c);
+  section.append(head);
+
+  const grid=document.createElement('div');
+  grid.className='grid';
+  g.names.forEach(name=>{
+   const rawStatus=typeof att[name]==='string'?att[name].trim():'';
+   const status=rawStatus||'미지정';
+   const isPresent=status==='순찰';
+   const placeList=isPresent?getNormalizedPlaces(name,g.placeType):[];
+   const card=document.createElement('div');
+   card.className='person';
+   card.dataset.status=status;
+   card.setAttribute('role','button');
+   card.setAttribute('tabindex','0');
+   card.setAttribute('aria-label',`${name} 근무 상태 ${status}${placeList.length?`, 장소 ${placeList.join(', ')}`:''}`);
+
+   const nm=document.createElement('div');
+   nm.className='name';
+   nm.textContent=name;
+
+   const metaRow=document.createElement('div');
+   metaRow.className='meta-row';
+
+   const statusText=document.createElement('span');
+   statusText.className='status-text';
+   statusText.textContent=status;
+   metaRow.append(statusText);
+
+   if(g.placeType&&placeList.length){
+    const placeTag=document.createElement('span');
+    placeTag.className='place-tag';
+    placeTag.textContent=placeList.join(', ');
+    metaRow.append(placeTag);
+   }
+
+   card.addEventListener('click',e=>openStatusMenu(e,name,status));
+   if(g.placeType){
+    card.addEventListener('contextmenu',e=>openPlaceMenu(e,name,g.placeType));
+   }else{
+    card.addEventListener('contextmenu',e=>e.preventDefault());
+   }
+   card.addEventListener('keydown',e=>{
+    if(e.key==='Enter'||e.key===' '){
+     e.preventDefault();
+     const rect=card.getBoundingClientRect();
+     openStatusMenu({preventDefault:()=>{},stopPropagation:()=>{},clientX:rect.left+20,clientY:rect.bottom},name,status);
+    }
+   });
+
+   card.append(nm,metaRow);
+   grid.append(card);
+  });
+  section.append(grid);
+  root.append(section);
+ });
+
+ renderControls();
+}
+
+function tick(){
+ const rolledOver=checkAndRolloverDate();
+ if(rolledOver){
+  closeAllMenus();
+  render();
+ }
+ const d=new Date();
+ if(isTomorrowMode)d.setDate(d.getDate()+1);
+ const dateStr=`${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일(${weekDays[d.getDay()]})`;
+ document.getElementById('title').textContent=`${dateStr} 우이분소 근무 현황`;
+ document.getElementById('time').textContent=new Date().toLocaleTimeString('ko-KR',{hour12:false});
+}
+tick();setInterval(tick,1000);render();startRealtimeSync();
+</script></body></html>
