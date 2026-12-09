@@ -151,6 +151,7 @@ main{
  border-radius:999px;
  white-space:nowrap
 }
+/* 세로 9:16 화면 맞춤 4열 그리드 */
 .grid{
  display:grid;
  grid-template-columns:repeat(4,minmax(0,1fr));
@@ -256,6 +257,7 @@ button.danger{
 }
 button.danger:hover{background:#edd8cf}
 
+/* 팝업 메뉴 (상태 선택 / 근무 장소 선택) */
 .popup-menu{
  position:fixed;
  z-index:999;
@@ -393,9 +395,6 @@ button.danger:hover{background:#edd8cf}
 </div>
 
 <script>
-const FIREBASE_DB_URL='https://uigunmoopyo-default-rtdb.firebaseio.com';
-const SYNC_NODE_PATH='/wooi-branch-board/state.json';
-
 const groups=[
  {name:'일반직',names:['분소장','김관형','전수진','정유진','고도영'],placeType:null},
  {name:'공무직(탐방해설)',names:['여은주','김계은','지미자','유윤희'],placeType:'interp'},
@@ -420,8 +419,6 @@ let tomorrowAttendance={};
 let tomorrowPlaces={};
 let activeStatusTargetName=null;
 let activePlaceTarget=null;
-let lastSyncedSnapshot='';
-let isApplyingRemote=false;
 
 function getLocalDateKey(offsetDays=0){
  const d=new Date();
@@ -432,91 +429,6 @@ function getLocalDateKey(offsetDays=0){
  return `${y}-${m}-${day}`;
 }
 
-function buildBoardPayload(){
- return{
-  dateKey:getLocalDateKey(0),
-  todayAttendance,
-  todayPlaces,
-  tomorrowAttendance,
-  tomorrowPlaces,
-  updatedAt:Date.now()
- };
-}
-
-function getDbRestUrl(){
- const cleanBase=FIREBASE_DB_URL.trim().replace(/\/+$/,'');
- if(!cleanBase)return '';
- return `${cleanBase}${SYNC_NODE_PATH}`;
-}
-
-function pushRemoteState(){
- const url=getDbRestUrl();
- if(!url||isApplyingRemote)return;
- const payload=buildBoardPayload();
- const serialized=JSON.stringify({
-  dateKey:payload.dateKey,
-  todayAttendance:payload.todayAttendance,
-  todayPlaces:payload.todayPlaces,
-  tomorrowAttendance:payload.tomorrowAttendance,
-  tomorrowPlaces:payload.tomorrowPlaces
- });
- if(serialized===lastSyncedSnapshot)return;
- lastSyncedSnapshot=serialized;
-
- fetch(url,{
-  method:'PUT',
-  headers:{'Content-Type':'application/json'},
-  body:JSON.stringify(payload)
- }).catch(()=>{});
-}
-
-function applyRemotePayload(data){
- if(!data||typeof data!=='object')return;
- const serialized=JSON.stringify({
-  dateKey:data.dateKey||getLocalDateKey(0),
-  todayAttendance:data.todayAttendance||{},
-  todayPlaces:data.todayPlaces||{},
-  tomorrowAttendance:data.tomorrowAttendance||{},
-  tomorrowPlaces:data.tomorrowPlaces||{}
- });
- if(serialized===lastSyncedSnapshot)return;
- lastSyncedSnapshot=serialized;
-
- isApplyingRemote=true;
- todayAttendance=data.todayAttendance||{};
- todayPlaces=data.todayPlaces||{};
- tomorrowAttendance=data.tomorrowAttendance||{};
- tomorrowPlaces=data.tomorrowPlaces||{};
-
- localStorage.setItem(DATE_KEY,data.dateKey||getLocalDateKey(0));
- localStorage.setItem(KEY,JSON.stringify(todayAttendance));
- localStorage.setItem(PLACE_KEY,JSON.stringify(todayPlaces));
- localStorage.setItem(TM_KEY,JSON.stringify(tomorrowAttendance));
- localStorage.setItem(TM_PLACE_KEY,JSON.stringify(tomorrowPlaces));
-
- checkAndRolloverDate(false);
- closeAllMenus();
- render();
- isApplyingRemote=false;
-}
-
-function startRealtimeSync(){
- const url=getDbRestUrl();
- if(!url)return;
-
- const pollOnce=async()=>{
-  try{
-   const res=await fetch(`${url}?t=${Date.now()}`,{cache:'no-store'});
-   if(!res.ok)return;
-   const json=await res.json();
-   if(json)applyRemotePayload(json);
-  }catch(e){}
- };
-
- pollOnce();
- setInterval(pollOnce,2000);
-}
-
 function loadRawStore(){
  try{todayAttendance=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){todayAttendance={}}
  try{todayPlaces=JSON.parse(localStorage.getItem(PLACE_KEY))||{}}catch(e){todayPlaces={}}
@@ -524,16 +436,15 @@ function loadRawStore(){
  try{tomorrowPlaces=JSON.parse(localStorage.getItem(TM_PLACE_KEY))||{}}catch(e){tomorrowPlaces={}}
 }
 
-function save(shouldPushRemote=true){
+function save(){
  localStorage.setItem(DATE_KEY,getLocalDateKey(0));
  localStorage.setItem(KEY,JSON.stringify(todayAttendance));
  localStorage.setItem(PLACE_KEY,JSON.stringify(todayPlaces));
  localStorage.setItem(TM_KEY,JSON.stringify(tomorrowAttendance));
  localStorage.setItem(TM_PLACE_KEY,JSON.stringify(tomorrowPlaces));
- if(shouldPushRemote)pushRemoteState();
 }
 
-function checkAndRolloverDate(shouldPushRemote=true){
+function checkAndRolloverDate(){
  const currentKey=getLocalDateKey(0);
  const savedKey=localStorage.getItem(DATE_KEY);
  if(!savedKey){
@@ -546,14 +457,14 @@ function checkAndRolloverDate(shouldPushRemote=true){
   tomorrowAttendance={};
   tomorrowPlaces={};
   isTomorrowMode=false;
-  save(shouldPushRemote);
+  save();
   return true;
  }
  return false;
 }
 
 loadRawStore();
-checkAndRolloverDate(false);
+checkAndRolloverDate();
 
 function getActiveAttendance(){
  return isTomorrowMode?tomorrowAttendance:todayAttendance;
@@ -869,5 +780,5 @@ function tick(){
  document.getElementById('title').textContent=`${dateStr} 우이분소 근무 현황`;
  document.getElementById('time').textContent=new Date().toLocaleTimeString('ko-KR',{hour12:false});
 }
-tick();setInterval(tick,1000);render();startRealtimeSync();
+tick();setInterval(tick,1000);render();
 </script></body></html>
