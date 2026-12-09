@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>우이분소 근무 현황</title>
+<style>
+:root{
+ --wood-dark:#4c311b;
+ --wood-mid:#684528;
+ --wood-warm:#7d5432;
+ --lime-bg:#eff8e1;
+ --lime-card:#f5fbe9;
+ --lime-accent:#7cb827;
+ --lime-deep:#49780e;
+ --lime-soft:#dff1c3;
+ --line:#b7d68a;
+ --text:#1a2812;
+ --muted:#566c49
+}
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background-color:var(--wood-mid);
+ background-image:
+  radial-gradient(circle at 20% 15%, rgba(173,122,76,.28) 0%, transparent 45%),
+  radial-gradient(circle at 82% 78%, rgba(56,34,17,.45) 0%, transparent 50%),
+  linear-gradient(180deg, rgba(118,80,48,.35) 0%, rgba(76,49,27,.45) 100%),
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='220' viewBox='0 0 320 220'%3E%3Cg fill='none' stroke='%23331e0e' stroke-opacity='0.34' stroke-width='1.5'%3E%3Cpath d='M0 18 Q80 6 160 18 T320 18'/%3E%3Cpath d='M0 44 Q95 58 185 44 T320 44'/%3E%3Cpath d='M0 74 Q70 60 155 74 T320 74'/%3E%3Cpath d='M0 108 Q105 122 200 108 T320 108'/%3E%3Cpath d='M0 142 Q85 128 175 142 T320 142'/%3E%3Cpath d='M0 176 Q100 190 195 176 T320 176'/%3E%3Cpath d='M0 204 Q80 192 165 204 T320 204'/%3E%3Cellipse cx='145' cy='92' rx='46' ry='13'/%3E%3Cellipse cx='145' cy='92' rx='29' ry='7.5'/%3E%3Cellipse cx='145' cy='92' rx='12' ry='3'/%3E%3Cellipse cx='255' cy='158' rx='34' ry='10'/%3E%3Cellipse cx='255' cy='158' rx='18' ry='5'/%3E%3C/g%3E%3Cg fill='none' stroke='%23a6774d' stroke-opacity='0.14' stroke-width='1'%3E%3Cpath d='M0 31 Q85 21 170 31 T320 31'/%3E%3Cpath d='M0 91 Q90 103 180 91 T320 91'/%3E%3Cpath d='M0 159 Q75 147 160 159 T320 159'/%3E%3C/g%3E%3C/svg%3E");
+ color:var(--text);
+ font-family:"KoPub 돋움체",KoPubDotum,"Malgun Gothic",Arial,sans-serif;
+ min-height:100vh
+}
+header{
+ width:100%;
+ max-width:1200px;
+ margin:18px auto 0;
+ padding:0 3.5vw
+}
+.header-box{
+ position:relative;
+ display:flex;
+ align-items:center;
+ justify-content:flex-end;
+ min-height:92px;
+ padding:22px 26px 18px;
+ background:linear-gradient(180deg,#f5fce8 0%,#e5f4ce 100%);
+ border:1.5px solid var(--line);
+ border-top:6px solid var(--lime-accent);
+ border-radius:14px;
+ box-shadow:0 4px 14px rgba(28,16,7,.28)
+}
+h1{
+ position:absolute;
+ left:50%;
+ top:50%;
+ transform:translate(-50%,-50%);
+ max-width:calc(100% - 240px);
+ font-size:clamp(21px,2.8vw,38px);
+ margin:0;
+ letter-spacing:-0.6px;
+ font-weight:700;
+ text-align:center;
+ white-space:nowrap;
+ overflow:hidden;
+ text-overflow:ellipsis;
+ color:var(--text);
+ line-height:1.2
+}
+.clock{
+ position:relative;
+ z-index:1;
+ text-align:right;
+ color:var(--muted);
+ min-width:96px;
+ padding-left:16px;
+ align-self:flex-end;
+ transform:translateY(10px)
+}
+#time{
+ font-size:clamp(12px,1.35vw,16px);
+ font-weight:700;
+ color:var(--muted);
+ font-variant-numeric:tabular-nums;
+ line-height:1.1;
+ white-space:nowrap
+}
+main{
+ padding:14px 3.5vw 20px;
+ max-width:1200px;
+ margin:0 auto
+}
+.stats{
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:10px;
+ margin:0 0 14px
+}
+.stat{
+ background:linear-gradient(145deg,#f6fcea 0%,#e6f5cf 100%);
+ border:1.5px solid var(--line);
+ border-radius:10px;
+ padding:9px 14px;
+ min-width:0;
+ box-shadow:0 3px 10px rgba(28,16,7,.2)
+}
+.stat strong{
+ display:block;
+ font-size:clamp(22px,3vw,32px);
+ font-weight:700;
+ font-variant-numeric:tabular-nums;
+ line-height:1.08
+}
+.stat span{
+ display:block;
+ color:var(--muted);
+ font-size:clamp(12px,1.35vw,14px);
+ font-weight:700;
+ margin-top:2px
+}
+.stat[data-group="present"]{border-top:4px solid var(--lime-accent)}
+.stat[data-group="present"] strong{color:var(--lime-deep)}
+.stat[data-group="absent"]{border-top:4px solid #8fa86e}
+.stat[data-group="absent"] strong{color:#495d36}
+.group{margin:14px 0 18px}
+.group-head{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ margin-bottom:9px;
+ padding:8px 14px;
+ background:linear-gradient(90deg,#f3fae7 0%,#e3f3c9 100%);
+ border:1.5px solid var(--line);
+ border-left:5px solid var(--lime-accent);
+ border-radius:10px;
+ gap:10px;
+ box-shadow:0 3px 10px rgba(28,16,7,.2)
+}
+.group-head h2{
+ font-size:clamp(16px,2.1vw,22px);
+ margin:0;
+ font-weight:700;
+ color:var(--text)
+}
+.group-count{
+ font-size:clamp(13px,1.6vw,15px);
+ font-weight:700;
+ color:var(--lime-deep);
+ background:#ffffff;
+ border:1px solid var(--line);
+ padding:3px 11px;
+ border-radius:999px;
+ white-space:nowrap
+}
+.grid{
+ display:grid;
+ grid-template-columns:repeat(4,minmax(0,1fr));
+ gap:10px
+}
+.person{
+ min-height:80px;
+ background:linear-gradient(150deg,#f7fdec 0%,#e7f6d0 100%);
+ border:1.5px solid var(--line);
+ border-radius:11px;
+ padding:11px 14px;
+ display:flex;
+ flex-direction:column;
+ justify-content:center;
+ gap:4px;
+ cursor:pointer;
+ user-select:none;
+ transition:transform .08s ease,border-color .15s ease,background .15s ease,opacity .15s ease;
+ box-shadow:0 3px 9px rgba(28,16,7,.22)
+}
+.person:hover{border-color:var(--lime-deep)}
+.person:active{transform:scale(.98)}
+.person:focus-visible{outline:2px solid var(--lime-deep);outline-offset:2px}
+.person .name{
+ font-size:clamp(16px,2.1vw,22px);
+ font-weight:700;
+ white-space:nowrap;
+ overflow:hidden;
+ text-overflow:ellipsis;
+ color:var(--text)
+}
+.person .meta-row{
+ display:flex;
+ align-items:center;
+ gap:5px;
+ flex-wrap:wrap;
+ font-size:clamp(12.5px,1.55vw,15px);
+ font-weight:700
+}
+.person .place-tag{
+ color:#2f5908;
+ background:rgba(255,255,255,.82);
+ border:1px solid #a6c976;
+ border-radius:6px;
+ padding:1px 6px;
+ font-size:clamp(11px,1.35vw,13px);
+ max-width:100%;
+ white-space:nowrap;
+ overflow:hidden;
+ text-overflow:ellipsis
+}
+.person[data-status="순찰"]{
+ border:2px solid var(--lime-deep);
+ background:linear-gradient(145deg,#eef9dc 0%,#d7efa9 100%)
+}
+.person[data-status="순찰"] .status-text{color:var(--lime-deep)}
+.person:not([data-status="순찰"]):not([data-status="미지정"]){
+ opacity:.44;
+ background:#dce5cf;
+ border-color:#b2c29d;
+ box-shadow:none
+}
+.person:not([data-status="순찰"]):not([data-status="미지정"]) .name{color:#4b5a3d}
+.person:not([data-status="순찰"]):not([data-status="미지정"]) .status-text{color:#5e6e4f}
+.person[data-status="미지정"]{
+ border-style:dashed;
+ border-color:#a5c776;
+ background:#f2fae5
+}
+.person[data-status="미지정"] .status-text{color:var(--muted)}
+.controls{
+ margin-top:12px;
+ padding:8px 12px;
+ background:linear-gradient(145deg,#f4fbe8 0%,#e3f3c9 100%);
+ border:1.5px solid var(--line);
+ border-radius:10px;
+ display:flex;
+ gap:8px;
+ flex-wrap:wrap;
+ align-items:center;
+ justify-content:center;
+ box-shadow:0 3px 10px rgba(28,16,7,.2)
+}
+button{
+ border:0;
+ border-radius:8px;
+ padding:7px 12px;
+ font-size:13px;
+ font-weight:700;
+ line-height:1.2;
+ cursor:pointer;
+ transition:background-color .15s ease
+}
+button.secondary{
+ background:var(--lime-deep);
+ color:#ffffff
+}
+button.secondary:hover{background:#385d09}
+button.danger{
+ background:#f6ebe6;
+ color:#8f3524;
+ border:1px solid #e4c7bc
+}
+button.danger:hover{background:#edd8cf}
+
+.popup-menu{
+ position:fixed;
+ z-index:999;
+ width:240px;
+ background:#f7fdec;
+ border:2px solid var(--lime-deep);
+ border-radius:12px;
+ padding:10px;
+ box-shadow:0 10px 26px rgba(24,14,6,.42);
+ display:none
+}
+.popup-menu.open{display:block}
+.popup-title{
+ font-size:14px;
+ font-weight:700;
+ color:var(--text);
+ padding:2px 6px 8px;
+ border-bottom:1px solid var(--line);
+ margin-bottom:8px
+}
+.popup-options{
+ display:grid;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:6px;
+ margin-bottom:8px
+}
+.popup-options.single-col{
+ grid-template-columns:1fr
+}
+.option-btn{
+ background:#e7f6d0;
+ color:var(--text);
+ border:1px solid #a9ca7a;
+ border-radius:7px;
+ padding:8px 8px;
+ font-size:13px;
+ font-weight:700;
+ text-align:center
+}
+.option-btn:hover{
+ background:#d6ebb6
+}
+.option-btn.active{
+ background:var(--lime-deep);
+ color:#ffffff;
+ border-color:var(--lime-deep)
+}
+.status-custom-row{
+ display:flex;
+ gap:5px;
+ margin-bottom:6px
+}
+.status-custom-input{
+ flex:1;
+ min-width:0;
+ border:1px solid #9ec26d;
+ border-radius:7px;
+ padding:6px 8px;
+ font-size:13px;
+ background:#ffffff;
+ color:var(--text)
+}
+.status-custom-apply{
+ background:var(--lime-deep);
+ color:#ffffff;
+ border-radius:7px;
+ padding:6px 10px;
+ font-size:12.5px
+}
+.status-custom-apply:hover{background:#385d09}
+.popup-clear{
+ width:100%;
+ background:#f6ebe6;
+ color:#8f3524;
+ border:1px solid #e4c7bc;
+ border-radius:7px;
+ padding:7px 10px;
+ font-size:12.5px
+}
+.popup-clear:hover{background:#edd8cf}
+
+@media(max-width:760px){
+ .header-box{
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  text-align:center;
+  min-height:auto;
+  padding:18px 16px 16px
+ }
+ h1{
+  position:static;
+  transform:none;
+  max-width:100%;
+  white-space:normal
+ }
+ .clock{
+  text-align:center;
+  align-self:center;
+  min-width:0;
+  padding-left:0;
+  transform:none;
+  padding-top:6px
+ }
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+</style></head>
+<body>
+<header>
+ <div class="header-box">
+  <h1 id="title">우이분소 근무 현황</h1>
+  <div class="clock"><div id="time">--:--:--</div></div>
+ </div>
+</header>
+<main>
+<div class="stats" id="stats"></div>
+<div id="groups"></div>
+<div class="controls" id="controls"></div>
+</main>
+
+<div class="popup-menu" id="statusMenu" role="dialog" aria-label="근무 상태 선택">
+ <div class="popup-title">근무 상태 선택</div>
+ <div class="popup-options" id="statusOptions"></div>
+ <div class="status-custom-row">
+  <input type="text" class="status-custom-input" id="statusCustomInput" placeholder="직접 입력">
+  <button type="button" class="status-custom-apply" id="statusCustomApplyBtn">적용</button>
+ </div>
+ <button type="button" class="popup-clear" id="statusClearBtn">초기화</button>
+</div>
+
+<div class="popup-menu" id="placeMenu" role="dialog" aria-label="근무 장소 선택">
+ <div class="popup-title" id="placeMenuTitle">근무 장소 선택</div>
+ <div class="popup-options" id="placeOptions"></div>
+ <button type="button" class="popup-clear" id="placeClearBtn">초기화</button>
+</div>
+
+<script>
+const FIREBASE_DB_URL='https://uigunmoopyo-default-rtdb.firebaseio.com';
+const SYNC_NODE_PATH='/wooi-branch-board/state.json';
+
+const groups=[
+ {name:'일반직',names:['분소장','김관형','전수진','정유진','고도영'],placeType:null},
+ {name:'공무직(탐방해설)',names:['여은주','김계은','지미자','유윤희'],placeType:'interp'},
+ {name:'공무직(환경관리)',names:['신성섭','김애선','김남섭','전태일'],placeType:'env'},
+ {name:'국립공원지킴이',names:['김의숙','이의양','김수일','유정식','양강의','김기설'],placeType:null},
+ {name:'사회복무요원',names:['박성윤'],placeType:null}
+];
+const interpPlaces=['백운탐방지원센터','우이령탐방지원센터'];
+const envPlaces=['1구역','2구역','3구역','4구역','5구역','6구역'];
+const statuses=['순찰','휴무','연가','공가','병가','출장'];
+const weekDays=['일','월','화','수','목','금','토'];
+const DATE_KEY='office-attendance-date-v1';
+const KEY='office-attendance-status-v4';
+const PLACE_KEY='office-attendance-places-v2';
+const TM_KEY='office-tomorrow-attendance-v1';
+const TM_PLACE_KEY='office-tomorrow-places-v1';
+
+let isTomorrowMode=false;
+let todayAttendance={};
+let todayPlaces={};
+let tomorrowAttendance={};
+let tomorrowPlaces={};
+let activeStatusTargetName=null;
+let activePlaceTarget=null;
+let lastSyncedSnapshot
