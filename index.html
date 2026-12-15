@@ -5,6 +5,7 @@
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>우이분소 근무 현황</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
 * {
   box-sizing: border-box;
@@ -281,6 +282,65 @@ button.danger {
   border: 1px solid #e4c7bc;
 }
 
+/* 엑셀 업로드 미리보기 모달 (TV 회전 상태에서도 정방향 유지) */
+.modal-backdrop {
+  display: none;
+  position: fixed;
+  z-index: 1200;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(26, 40, 18, 0.65);
+}
+body.tv-mode .modal-backdrop {
+  position: absolute;
+}
+.modal-backdrop.open {
+  display: block;
+}
+.modal-box {
+  width: 92%;
+  max-width: 540px;
+  margin: 50px auto;
+  background-color: #f7fdec;
+  border: 2px solid #49780e;
+  border-radius: 12px;
+  padding: 16px 18px;
+  color: #1a2812;
+}
+.modal-title {
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #b7d68a;
+}
+.modal-summary {
+  font-size: 13px;
+  line-height: 1.55;
+  background-color: #eef9dc;
+  border: 1px solid #b7d68a;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+.modal-warn {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #8f3524;
+  background-color: #fdf3ef;
+  border: 1px solid #e4c7bc;
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 12px;
+  max-height: 110px;
+  overflow-y: auto;
+}
+.modal-actions {
+  text-align: right;
+}
+
 /* 팝업 메뉴 */
 .popup-menu {
   position: fixed;
@@ -383,6 +443,22 @@ button.danger {
     </div>
   </div>
 
+  <!-- 숨김 엑셀 파일 선택 -->
+  <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" style="display:none;">
+
+  <!-- 엑셀 업로드 미리보기 모달 -->
+  <div class="modal-backdrop" id="excelModal">
+    <div class="modal-box">
+      <div class="modal-title" id="excelModalTitle">엑셀 근무표 반영 미리보기</div>
+      <div class="modal-summary" id="excelModalSummary"></div>
+      <div class="modal-warn" id="excelModalWarn" style="display:none;"></div>
+      <div class="modal-actions">
+        <button type="button" class="ghost" id="excelCancelBtn">취소</button>
+        <button type="button" class="secondary" id="excelConfirmBtn">근무표 기간 적용</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 근무 상태 팝업 -->
   <div class="popup-menu" id="statusMenu">
     <div class="popup-title">근무 상태 선택</div>
@@ -410,7 +486,7 @@ var CONFIG = {
   dbUrl: 'https://uigunmoopyo-default-rtdb.firebaseio.com',
   nodePath: '/wooi-branch-board/state.json',
   syncIntervalMs: 2500,
-  groups: [
+  defaultGroups: [
     { name: '일반직', names: ['분소장', '김관형', '전수진', '정유진', '고도영'], placeType: null },
     { name: '공무직(탐방해설)', names: ['여은주', '김계은', '지미자', '유윤희'], placeType: 'interp' },
     { name: '공무직(환경관리)', names: ['신성섭', '김애선', '김남섭', '전태일'], placeType: 'env' },
@@ -433,16 +509,15 @@ var Store = {
     date: 'office-attendance-date-v1',
     todayAtt: 'office-attendance-status-v4',
     todayPl: 'office-attendance-places-v2',
-    tmAtt: 'office-tomorrow-attendance-v1',
-    tmPl: 'office-tomorrow-places-v1',
+    scheduleByDate: 'office-schedule-by-date-v1',
+    rosterGroups: 'office-roster-groups-v1',
     tvMode: 'office-tv-portrait-mode-v2'
   },
   state: {
-    isTomorrow: false,
     todayAtt: {},
     todayPl: {},
-    tmAtt: {},
-    tmPl: {}
+    scheduleByDate: {},
+    groups: null
   },
 
   pad2: function(n) {
@@ -455,12 +530,12 @@ var Store = {
     return d.getFullYear() + '-' + this.pad2(d.getMonth() + 1) + '-' + this.pad2(d.getDate());
   },
 
-  safeParse: function(key) {
+  safeParse: function(key, fallback) {
     try {
       var raw = localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : {};
+      return raw ? JSON.parse(raw) : (fallback !== undefined ? fallback : {});
     } catch (e) {
-      return {};
+      return fallback !== undefined ? fallback : {};
     }
   },
 
@@ -472,11 +547,21 @@ var Store = {
     }
   },
 
+  getGroups: function() {
+    if (this.state.groups && this.state.groups instanceof Array && this.state.groups.length > 0) {
+      return this.state.groups;
+    }
+    return CONFIG.defaultGroups;
+  },
+
   load: function() {
-    this.state.todayAtt = this.safeParse(this.keys.todayAtt);
-    this.state.todayPl = this.safeParse(this.keys.todayPl);
-    this.state.tmAtt = this.safeParse(this.keys.tmAtt);
-    this.state.tmPl = this.safeParse(this.keys.tmPl);
+    this.state.todayAtt = this.safeParse(this.keys.todayAtt, {});
+    this.state.todayPl = this.safeParse(this.keys.todayPl, {});
+    this.state.scheduleByDate = this.safeParse(this.keys.scheduleByDate, {});
+    var savedGroups = this.safeParse(this.keys.rosterGroups, null);
+    this.state.groups = (savedGroups && savedGroups instanceof Array && savedGroups.length > 0)
+      ? savedGroups
+      : this.cloneObj(CONFIG.defaultGroups);
     this.checkRollover(false);
   },
 
@@ -485,12 +570,27 @@ var Store = {
       localStorage.setItem(this.keys.date, this.getDateKey(0));
       localStorage.setItem(this.keys.todayAtt, JSON.stringify(this.state.todayAtt));
       localStorage.setItem(this.keys.todayPl, JSON.stringify(this.state.todayPl));
-      localStorage.setItem(this.keys.tmAtt, JSON.stringify(this.state.tmAtt));
-      localStorage.setItem(this.keys.tmPl, JSON.stringify(this.state.tmPl));
+      localStorage.setItem(this.keys.scheduleByDate, JSON.stringify(this.state.scheduleByDate));
+      localStorage.setItem(this.keys.rosterGroups, JSON.stringify(this.getGroups()));
     } catch (e) {}
     if (shouldSync !== false) {
       Sync.push();
     }
+  },
+
+  applyScheduleEntryToTarget: function(dateKey, attObj, plObj) {
+    var entry = this.state.scheduleByDate && this.state.scheduleByDate[dateKey];
+    if (!entry) return false;
+    var srcAtt = entry.att || {};
+    var srcPl = entry.pl || {};
+    var k;
+    for (k in srcAtt) {
+      if (srcAtt.hasOwnProperty(k)) attObj[k] = srcAtt[k];
+    }
+    for (k in srcPl) {
+      if (srcPl.hasOwnProperty(k)) plObj[k] = this.cloneObj(srcPl[k]);
+    }
+    return true;
   },
 
   checkRollover: function(shouldSync) {
@@ -503,11 +603,9 @@ var Store = {
       return false;
     }
     if (savedKey !== currentKey) {
-      this.state.todayAtt = this.cloneObj(this.state.tmAtt);
-      this.state.todayPl = this.cloneObj(this.state.tmPl);
-      this.state.tmAtt = {};
-      this.state.tmPl = {};
-      this.state.isTomorrow = false;
+      this.state.todayAtt = {};
+      this.state.todayPl = {};
+      this.applyScheduleEntryToTarget(currentKey, this.state.todayAtt, this.state.todayPl);
       this.save(shouldSync);
       return true;
     }
@@ -515,11 +613,11 @@ var Store = {
   },
 
   getActiveAtt: function() {
-    return this.state.isTomorrow ? this.state.tmAtt : this.state.todayAtt;
+    return this.state.todayAtt;
   },
 
   getActivePl: function() {
-    return this.state.isTomorrow ? this.state.tmPl : this.state.todayPl;
+    return this.state.todayPl;
   }
 };
 
@@ -541,8 +639,8 @@ var Sync = {
       dateKey: data.dateKey || Store.getDateKey(0),
       todayAttendance: data.todayAttendance || {},
       todayPlaces: data.todayPlaces || {},
-      tomorrowAttendance: data.tomorrowAttendance || {},
-      tomorrowPlaces: data.tomorrowPlaces || {}
+      scheduleByDate: data.scheduleByDate || {},
+      groups: data.groups || Store.getGroups()
     });
   },
 
@@ -554,8 +652,8 @@ var Sync = {
       dateKey: Store.getDateKey(0),
       todayAttendance: Store.state.todayAtt,
       todayPlaces: Store.state.todayPl,
-      tomorrowAttendance: Store.state.tmAtt,
-      tomorrowPlaces: Store.state.tmPl,
+      scheduleByDate: Store.state.scheduleByDate,
+      groups: Store.getGroups(),
       updatedAt: new Date().getTime()
     };
 
@@ -581,8 +679,10 @@ var Sync = {
 
     Store.state.todayAtt = data.todayAttendance || {};
     Store.state.todayPl = data.todayPlaces || {};
-    Store.state.tmAtt = data.tomorrowAttendance || {};
-    Store.state.tmPl = data.tomorrowPlaces || {};
+    Store.state.scheduleByDate = data.scheduleByDate || {};
+    if (data.groups && data.groups instanceof Array && data.groups.length > 0) {
+      Store.state.groups = data.groups;
+    }
 
     try {
       localStorage.setItem(Store.keys.date, data.dateKey || Store.getDateKey(0));
@@ -630,7 +730,460 @@ var Sync = {
 };
 
 /* =========================================================
-   4. 화면 렌더링 및 TV 90도 회전 + 자동 화면 맞춤
+   4. 우이분소 근무 현황표 엑셀 파싱 / 기간 반영 / 다운로드
+   ========================================================= */
+var ExcelManager = {
+  pendingData: null,
+
+  cleanName: function(raw) {
+    if (raw === null || raw === undefined) return '';
+    return String(raw).replace(/\s+/g, '').replace(/^\s+|\s+$/g, '');
+  },
+
+  cleanGroup: function(raw) {
+    if (raw === null || raw === undefined) return '';
+    return String(raw).replace(/^\s+|\s+$/g, '').replace(/\s+/g, ' ');
+  },
+
+  detectPlaceType: function(groupName, rowVals, colDateMap) {
+    if (groupName.indexOf('탐방해설') !== -1) return 'interp';
+    if (groupName.indexOf('환경관리') !== -1) return 'env';
+
+    for (var colKey in colDateMap) {
+      if (!colDateMap.hasOwnProperty(colKey)) continue;
+      var txt = String(rowVals[Number(colKey)] || '').replace(/^\s+|\s+$/g, '');
+      if (!txt || txt === '끝') continue;
+      if (txt.indexOf('백') !== -1 || txt.indexOf('우') !== -1) return 'interp';
+      if (/^[1-6]([,·\/\s]*[1-6])*$/.test(txt) || txt.indexOf('구역') !== -1) return 'env';
+    }
+    return null;
+  },
+
+  expandMergedCells: function(ws, rows) {
+    var merges = ws['!merges'];
+    if (!merges || !merges.length) return rows;
+
+    for (var m = 0; m < merges.length; m++) {
+      var range = merges[m];
+      var sRow = range.s.r;
+      var eRow = range.e.r;
+      var sCol = range.s.c;
+      var eCol = range.e.c;
+
+      var baseVal = (rows[sRow] && sCol < rows[sRow].length) ? rows[sRow][sCol] : '';
+      if (baseVal === null || baseVal === undefined || String(baseVal).replace(/^\s+|\s+$/g, '') === '') {
+        continue;
+      }
+
+      for (var r = sRow; r <= eRow; r++) {
+        if (!rows[r]) rows[r] = [];
+        for (var c = sCol; c <= eCol; c++) {
+          if (r === sRow && c === sCol) continue;
+          var cur = rows[r][c];
+          if (cur === null || cur === undefined || String(cur).replace(/^\s+|\s+$/g, '') === '') {
+            rows[r][c] = baseVal;
+          }
+        }
+      }
+    }
+    return rows;
+  },
+
+  parseNum: function(val) {
+    if (val === null || val === undefined || val === '') return NaN;
+    if (typeof val === 'number') return val;
+    var m = String(val).match(/\d+/);
+    return m ? Number(m[0]) : NaN;
+  },
+
+  /* 엑셀 셀 해석 규칙:
+     - 빈칸 -> 순찰 (정상 출근)
+     - 전반 / 후반 -> 제외(null)
+     - ● / 휴 / 휴무 -> 휴무
+     - 연 / 연가 -> 연가
+     - 공 / 공가 -> 공가
+     - 병 / 병가 -> 병가
+     - 출 / 출장 -> 출장
+     - 백 / 우 -> 순찰 + 탐방지원센터
+     - 1~6, 2,3 등 -> 순찰 + 구역
+     - 기타 표기(특 등) -> 텍스트 그대로 */
+  interpretCell: function(rawVal, placeType) {
+    var text = (rawVal === null || rawVal === undefined)
+      ? ''
+      : String(rawVal).replace(/^\s+|\s+$/g, '');
+
+    if (text === '끝') return null;
+    if (text === '') {
+      return { status: '순찰', places: [] };
+    }
+    if (text === '전반' || text === '후반') {
+      return null;
+    }
+
+    var places = [];
+    if (placeType === 'interp') {
+      if (text.indexOf('백') !== -1) places.push('백운탐방지원센터');
+      if (text.indexOf('우') !== -1) places.push('우이령탐방지원센터');
+    } else if (placeType === 'env') {
+      var nums = text.match(/[1-6]/g);
+      if (nums && nums.length > 0) {
+        var validEnv = CONFIG.places.env;
+        for (var i = 0; i < nums.length; i++) {
+          var z = nums[i] + '구역';
+          if (validEnv.indexOf(z) !== -1 && places.indexOf(z) === -1) {
+            places.push(z);
+          }
+        }
+        places.sort(function(a, b) {
+          return validEnv.indexOf(a) - validEnv.indexOf(b);
+        });
+      }
+    }
+
+    if (places.length > 0 || text === '순찰') {
+      return { status: '순찰', places: places };
+    }
+    if (text === '●' || text === '휴' || text === '휴무') {
+      return { status: '휴무', places: [] };
+    }
+    if (text === '연' || text === '연가') {
+      return { status: '연가', places: [] };
+    }
+    if (text === '공' || text === '공가') {
+      return { status: '공가', places: [] };
+    }
+    if (text === '병' || text === '병가') {
+      return { status: '병가', places: [] };
+    }
+    if (text === '출' || text === '출장') {
+      return { status: '출장', places: [] };
+    }
+
+    return { status: text, places: [] };
+  },
+
+  /* 웹 상태를 엑셀 셀 표기로 역변환 */
+  encodeCell: function(status, places, placeType) {
+    var st = (typeof status === 'string') ? status.replace(/^\s+|\s+$/g, '') : '';
+    if (!st || st === '미지정') return '';
+
+    if (st === '순찰') {
+      if (places && places.length > 0) {
+        if (placeType === 'interp') {
+          var tags = [];
+          for (var i = 0; i < places.length; i++) {
+            if (places[i].indexOf('백운') !== -1) tags.push('백');
+            else if (places[i].indexOf('우이령') !== -1) tags.push('우');
+          }
+          if (tags.length > 0) return tags.join(',');
+        } else if (placeType === 'env') {
+          var nums = [];
+          for (var j = 0; j < places.length; j++) {
+            var m = String(places[j]).match(/[1-6]/);
+            if (m && nums.indexOf(m[0]) === -1) nums.push(m[0]);
+          }
+          if (nums.length > 0) return nums.join(',');
+        }
+      }
+      return '';
+    }
+
+    if (st === '휴무') return '●';
+    if (st === '연가') return '연';
+    if (st === '공가') return '공';
+    if (st === '병가') return '병';
+    if (st === '출장') return '출';
+    return st;
+  },
+
+  parseWorkbook: function(wb) {
+    var targetSheetName = '';
+    for (var i = 0; i < wb.SheetNames.length; i++) {
+      if (wb.SheetNames[i].indexOf('근무계획') !== -1) {
+        targetSheetName = wb.SheetNames[i];
+        break;
+      }
+    }
+    if (!targetSheetName && wb.SheetNames.length > 0) {
+      targetSheetName = wb.SheetNames[0];
+    }
+
+    var ws = wb.Sheets[targetSheetName];
+    var rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+    rows = this.expandMergedCells(ws, rows);
+
+    // 4행(idx 3): 년, 5행(idx 4): 월, 6행(idx 5): 일, C열(idx 2)부터 '끝' 전까지
+    var rowYear = rows[3] || [];
+    var rowMonth = rows[4] || [];
+    var rowDay = rows[5] || [];
+
+    var colDateMap = {};
+    var dateList = [];
+
+    for (var c = 2; c < Math.max(rowYear.length, rowMonth.length, rowDay.length); c++) {
+      var yRaw = String(rowYear[c] || '').replace(/^\s+|\s+$/g, '');
+      var mRaw = String(rowMonth[c] || '').replace(/^\s+|\s+$/g, '');
+      var dRaw = String(rowDay[c] || '').replace(/^\s+|\s+$/g, '');
+
+      if (yRaw === '끝' || mRaw === '끝' || dRaw === '끝') {
+        break;
+      }
+
+      var yr = this.parseNum(rowYear[c]);
+      var mo = this.parseNum(rowMonth[c]);
+      var dy = this.parseNum(rowDay[c]);
+
+      if (!isNaN(yr) && !isNaN(mo) && !isNaN(dy) && mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31) {
+        var dk = yr + '-' + Store.pad2(mo) + '-' + Store.pad2(dy);
+        colDateMap[c] = dk;
+        dateList.push(dk);
+      }
+    }
+
+    var byDate = {};
+    var parsedGroups = [];
+    var groupIndexMap = {};
+    var currentGroupName = '기타';
+    var totalStaffCount = 0;
+    var warnings = [];
+    var seenNames = {};
+
+    // 7행(idx 6)부터 아래로 내려가며 B열(idx 1)에 '끝'이 나올 때까지 모든 직원 탐색
+    for (var r = 6; r < rows.length; r++) {
+      var curRow = rows[r] || [];
+      var rawName = curRow[1];
+      var trimmedName = String(rawName || '').replace(/^\s+|\s+$/g, '');
+      if (trimmedName === '끝') break;
+
+      var gNameRaw = this.cleanGroup(curRow[0]);
+      if (gNameRaw && gNameRaw !== '끝') {
+        currentGroupName = gNameRaw;
+      }
+
+      var cleanNm = this.cleanName(rawName);
+      if (!cleanNm) continue;
+
+      if (seenNames[cleanNm]) {
+        warnings.push('중복 이름 발견: "' + cleanNm + '" (기존 항목 덮어씀)');
+      }
+      seenNames[cleanNm] = true;
+      totalStaffCount++;
+
+      var placeType = this.detectPlaceType(currentGroupName, curRow, colDateMap);
+
+      if (!groupIndexMap.hasOwnProperty(currentGroupName)) {
+        groupIndexMap[currentGroupName] = parsedGroups.length;
+        parsedGroups.push({
+          name: currentGroupName,
+          names: [],
+          placeType: placeType
+        });
+      }
+      var grpObj = parsedGroups[groupIndexMap[currentGroupName]];
+      if (!grpObj.placeType && placeType) {
+        grpObj.placeType = placeType;
+      }
+      grpObj.names.push(cleanNm);
+
+      for (var colIdxStr in colDateMap) {
+        if (!colDateMap.hasOwnProperty(colIdxStr)) continue;
+        var colIdx = Number(colIdxStr);
+        var cellVal = curRow[colIdx];
+        var parsed = this.interpretCell(cellVal, placeType);
+        if (!parsed) continue;
+
+        var dateKey = colDateMap[colIdxStr];
+        if (!byDate[dateKey]) {
+          byDate[dateKey] = { att: {}, pl: {} };
+        }
+        byDate[dateKey].att[cleanNm] = parsed.status;
+        if (parsed.places.length > 0) {
+          byDate[dateKey].pl[cleanNm] = parsed.places;
+        } else {
+          delete byDate[dateKey].pl[cleanNm];
+        }
+      }
+    }
+
+    return {
+      sheetName: targetSheetName,
+      byDate: byDate,
+      dates: dateList,
+      groups: parsedGroups,
+      startDate: dateList.length > 0 ? dateList[0] : '',
+      endDate: dateList.length > 0 ? dateList[dateList.length - 1] : '',
+      staffCount: totalStaffCount,
+      warnings: warnings
+    };
+  },
+
+  openModal: function(parsed) {
+    this.pendingData = parsed;
+    var modal = document.getElementById('excelModal');
+    var titleEl = document.getElementById('excelModalTitle');
+    var sumEl = document.getElementById('excelModalSummary');
+    var warnEl = document.getElementById('excelModalWarn');
+    var confirmBtn = document.getElementById('excelConfirmBtn');
+
+    if (!parsed || parsed.dates.length === 0 || parsed.staffCount === 0) {
+      titleEl.innerHTML = '근무표 인식 실패';
+      sumEl.innerHTML = '4·5·6행(년/월/일) 또는 B7 아래(\'끝\' 이전) 직원 명단을 찾지 못했습니다. <strong>근무계획(우이분소)</strong> 시트 양식을 확인해 주세요.';
+      warnEl.style.display = 'none';
+      confirmBtn.style.display = 'none';
+      modal.className = 'modal-backdrop open';
+      return;
+    }
+
+    confirmBtn.style.display = 'inline-block';
+    titleEl.innerHTML = '엑셀 근무표 반영 미리보기 (' + parsed.sheetName + ')';
+    sumEl.innerHTML =
+      '<strong>인식 기간:</strong> ' + parsed.startDate + ' ~ ' + parsed.endDate + ' (' + parsed.dates.length + '일)<br>' +
+      '<strong>인식 인원:</strong> ' + parsed.staffCount + '명 (직렬 ' + parsed.groups.length + '개, B7~\'끝\' 기준)<br>' +
+      '<strong>적용 규칙:</strong> 빈칸=순찰, ●=휴무, 연/연가=연가, 전반·후반 제외<br>' +
+      '<strong>적용 방식:</strong> 기간 전체 저장 + 인원 명단 갱신 + 오늘 일정 포함 시 즉시 반영';
+
+    if (parsed.warnings && parsed.warnings.length > 0) {
+      warnEl.innerHTML = parsed.warnings.join('<br>');
+      warnEl.style.display = 'block';
+    } else {
+      warnEl.style.display = 'none';
+    }
+
+    modal.className = 'modal-backdrop open';
+  },
+
+  closeModal: function() {
+    this.pendingData = null;
+    document.getElementById('excelModal').className = 'modal-backdrop';
+    document.getElementById('excelFileInput').value = '';
+  },
+
+  applyPending: function() {
+    if (!this.pendingData || !this.pendingData.byDate) return;
+
+    if (this.pendingData.groups && this.pendingData.groups.length > 0) {
+      Store.state.groups = Store.cloneObj(this.pendingData.groups);
+    }
+
+    var incoming = this.pendingData.byDate;
+    for (var dKey in incoming) {
+      if (!incoming.hasOwnProperty(dKey)) continue;
+      Store.state.scheduleByDate[dKey] = {
+        att: Store.cloneObj(incoming[dKey].att || {}),
+        pl: Store.cloneObj(incoming[dKey].pl || {})
+      };
+    }
+
+    var todayKey = Store.getDateKey(0);
+    if (Store.state.scheduleByDate[todayKey]) {
+      Store.state.todayAtt = Store.cloneObj(Store.state.scheduleByDate[todayKey].att || {});
+      Store.state.todayPl = Store.cloneObj(Store.state.scheduleByDate[todayKey].pl || {});
+    }
+
+    Store.save(true);
+    var rangeText = this.pendingData.startDate + ' ~ ' + this.pendingData.endDate;
+    this.closeModal();
+    UI.closeMenus();
+    UI.render();
+    alert('엑셀 근무표(' + rangeText + ', ' + this.pendingData.staffCount + '명)가 반영되었습니다.');
+  },
+
+  exportWorkbook: function() {
+    if (typeof XLSX === 'undefined') {
+      alert('엑셀 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');
+      return;
+    }
+
+    var scheduleMap = Store.cloneObj(Store.state.scheduleByDate || {});
+    var todayKey = Store.getDateKey(0);
+
+    var hasToday = false;
+    for (var k1 in Store.state.todayAtt) {
+      if (Store.state.todayAtt.hasOwnProperty(k1)) { hasToday = true; break; }
+    }
+    if (hasToday || scheduleMap[todayKey]) {
+      scheduleMap[todayKey] = {
+        att: Store.cloneObj(Store.state.todayAtt),
+        pl: Store.cloneObj(Store.state.todayPl)
+      };
+    }
+
+    var dateKeys = [];
+    for (var dk in scheduleMap) {
+      if (scheduleMap.hasOwnProperty(dk) && /^\d{4}-\d{2}-\d{2}$/.test(dk)) {
+        dateKeys.push(dk);
+      }
+    }
+    dateKeys.sort();
+
+    if (dateKeys.length === 0) {
+      dateKeys.push(todayKey);
+      scheduleMap[todayKey] = {
+        att: Store.cloneObj(Store.state.todayAtt),
+        pl: Store.cloneObj(Store.state.todayPl)
+      };
+    }
+
+    var aoa = [];
+    aoa.push(['우이분소 근무 현황표']);
+    aoa.push([]);
+    aoa.push([]);
+
+    var rowYear = ['날짜', '년'];
+    var rowMonth = ['', '월'];
+    var rowDay = ['', '일'];
+
+    for (var i = 0; i < dateKeys.length; i++) {
+      var parts = dateKeys[i].split('-');
+      rowYear.push(Number(parts[0]));
+      rowMonth.push(Number(parts[1]));
+      rowDay.push(Number(parts[2]));
+    }
+    rowYear.push('끝');
+    rowMonth.push('끝');
+    rowDay.push('끝');
+
+    aoa.push(rowYear);
+    aoa.push(rowMonth);
+    aoa.push(rowDay);
+
+    var groups = Store.getGroups();
+    for (var g = 0; g < groups.length; g++) {
+      var grp = groups[g];
+      for (var n = 0; n < grp.names.length; n++) {
+        var name = grp.names[n];
+        var personRow = [grp.name, name];
+
+        for (var d = 0; d < dateKeys.length; d++) {
+          var entry = scheduleMap[dateKeys[d]] || { att: {}, pl: {} };
+          var st = (entry.att && entry.att[name]) ? entry.att[name] : '';
+          var pl = (entry.pl && entry.pl[name]) ? entry.pl[name] : [];
+          personRow.push(this.encodeCell(st, pl, grp.placeType));
+        }
+        personRow.push('끝');
+        aoa.push(personRow);
+      }
+    }
+
+    aoa.push(['', '끝']);
+
+    var ws = XLSX.utils.aoa_to_sheet(aoa);
+    var endColIdx = dateKeys.length + 2;
+    ws['!merges'] = [
+      { s: { r: 0, c: 0 }, e: { r: 1, c: endColIdx } },
+      { s: { r: 3, c: 0 }, e: { r: 5, c: 0 } }
+    ];
+
+    var wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '근무계획(우이분소)');
+
+    var fileName = '우이분소_근무현황표_' + dateKeys[0] + '_' + dateKeys[dateKeys.length - 1] + '.xlsx';
+    XLSX.writeFile(wb, fileName);
+  }
+};
+
+/* =========================================================
+   5. 화면 렌더링 및 TV 90도 회전 + 자동 화면 맞춤
    ========================================================= */
 var UI = {
   activeStatusTarget: null,
@@ -731,6 +1284,7 @@ var UI = {
     var statusMenu = document.getElementById('statusMenu');
     var placeMenu = document.getElementById('placeMenu');
     var statusInput = document.getElementById('statusCustomInput');
+    var fileInput = document.getElementById('excelFileInput');
 
     document.getElementById('statusCustomApplyBtn').onclick = function() {
       self.setStatus(self.activeStatusTarget, statusInput.value);
@@ -754,6 +1308,38 @@ var UI = {
       Store.save();
       self.closeMenus();
       self.render();
+    };
+
+    fileInput.onchange = function(e) {
+      e = e || window.event;
+      var files = e.target ? e.target.files : (fileInput.files || []);
+      if (!files || !files[0]) return;
+      if (typeof XLSX === 'undefined') {
+        alert('엑셀 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');
+        fileInput.value = '';
+        return;
+      }
+
+      var reader = new FileReader();
+      reader.onload = function(evt) {
+        try {
+          var data = new Uint8Array(evt.target.result);
+          var wb = XLSX.read(data, { type: 'array', cellDates: true });
+          var parsed = ExcelManager.parseWorkbook(wb);
+          ExcelManager.openModal(parsed);
+        } catch (err) {
+          alert('엑셀 파일을 읽는 중 오류가 발생했습니다.');
+          fileInput.value = '';
+        }
+      };
+      reader.readAsArrayBuffer(files[0]);
+    };
+
+    document.getElementById('excelCancelBtn').onclick = function() {
+      ExcelManager.closeModal();
+    };
+    document.getElementById('excelConfirmBtn').onclick = function() {
+      ExcelManager.applyPending();
     };
 
     document.onclick = function(e) {
@@ -939,11 +1525,12 @@ var UI = {
   render: function() {
     var self = this;
     var att = Store.getActiveAtt();
+    var groups = Store.getGroups();
     var totalCount = 0;
     var presentCount = 0;
 
-    for (var gIdx = 0; gIdx < CONFIG.groups.length; gIdx++) {
-      var names = CONFIG.groups[gIdx].names;
+    for (var gIdx = 0; gIdx < groups.length; gIdx++) {
+      var names = groups[gIdx].names;
       for (var nIdx = 0; nIdx < names.length; nIdx++) {
         totalCount++;
         if (att[names[nIdx]] === '순찰') presentCount++;
@@ -962,7 +1549,7 @@ var UI = {
     var groupsEl = document.getElementById('groups');
     groupsEl.innerHTML = '';
 
-    for (var i = 0; i < CONFIG.groups.length; i++) {
+    for (var i = 0; i < groups.length; i++) {
       (function(g) {
         var inCount = 0;
         for (var k = 0; k < g.names.length; k++) {
@@ -1019,37 +1606,24 @@ var UI = {
 
         section.appendChild(list);
         groupsEl.appendChild(section);
-      })(CONFIG.groups[i]);
+      })(groups[i]);
     }
 
-    // 3. 하단 컨트롤 버튼
+    // 3. 하단 컨트롤 버튼 (PC / TV 모드 모두 동일하게 표시)
     var controlsEl = document.getElementById('controls');
     controlsEl.innerHTML = '';
-    var isTm = Store.state.isTomorrow;
 
     var resetBtn = document.createElement('button');
     resetBtn.className = 'danger';
     resetBtn.type = 'button';
-    resetBtn.innerHTML = isTm ? '내일 상태 초기화' : '오늘 상태 초기화';
+    resetBtn.innerHTML = '오늘 상태 초기화';
     resetBtn.onclick = function() {
-      var msg = isTm ? '내일 미리선택한 모든 직원 상태를 초기화할까요?' : '오늘 모든 직원의 근무 상태를 초기화할까요?';
-      if (confirm(msg)) {
-        if (isTm) { Store.state.tmAtt = {}; Store.state.tmPl = {}; }
-        else { Store.state.todayAtt = {}; Store.state.todayPl = {}; }
+      if (confirm('오늘 모든 직원의 근무 상태를 초기화할까요?')) {
+        Store.state.todayAtt = {};
+        Store.state.todayPl = {};
         Store.save();
         self.render();
       }
-    };
-
-    var modeBtn = document.createElement('button');
-    modeBtn.className = 'secondary';
-    modeBtn.type = 'button';
-    modeBtn.innerHTML = isTm ? '오늘 현황표로 돌아가기' : '내일 근무현황 미리선택';
-    modeBtn.onclick = function() {
-      self.closeMenus();
-      Store.state.isTomorrow = !isTm;
-      self.tick();
-      self.render();
     };
 
     var tvBtn = document.createElement('button');
@@ -1060,9 +1634,26 @@ var UI = {
       self.toggleTvMode();
     };
 
+    var uploadBtn = document.createElement('button');
+    uploadBtn.className = 'ghost';
+    uploadBtn.type = 'button';
+    uploadBtn.innerHTML = '엑셀 업로드';
+    uploadBtn.onclick = function() {
+      document.getElementById('excelFileInput').click();
+    };
+
+    var downloadBtn = document.createElement('button');
+    downloadBtn.className = 'ghost';
+    downloadBtn.type = 'button';
+    downloadBtn.innerHTML = '엑셀 다운로드';
+    downloadBtn.onclick = function() {
+      ExcelManager.exportWorkbook();
+    };
+
     controlsEl.appendChild(resetBtn);
-    controlsEl.appendChild(modeBtn);
     controlsEl.appendChild(tvBtn);
+    controlsEl.appendChild(uploadBtn);
+    controlsEl.appendChild(downloadBtn);
 
     this.fitToScreen();
   },
@@ -1073,7 +1664,6 @@ var UI = {
       this.render();
     }
     var d = new Date();
-    if (Store.state.isTomorrow) d.setDate(d.getDate() + 1);
     var dateStr = d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일(' + CONFIG.weekDays[d.getDay()] + ')';
     document.getElementById('title').innerHTML = dateStr + ' 우이분소 근무 현황';
 
@@ -1084,7 +1674,7 @@ var UI = {
 };
 
 /* =========================================================
-   5. 실행
+   6. 실행
    ========================================================= */
 Store.load();
 UI.initOrientation();
