@@ -494,7 +494,7 @@ var CONFIG = {
     { name: '사회복무요원', names: ['박성윤', '김혁'], placeType: null }
   ],
   places: {
-    interp: ['백운탐방지원센터', '우이령탐방지원센터'],
+    interp: ['백운탐방지원센터', '우이령탐방지원센터', '해설'],
     env: ['1구역', '2구역', '3구역', '4구역', '5구역', '6구역']
   },
   statuses: ['순찰', '휴무', '연가', '공가', '병가', '출장'],
@@ -753,7 +753,7 @@ var ExcelManager = {
       if (!colDateMap.hasOwnProperty(colKey)) continue;
       var txt = String(rowVals[Number(colKey)] || '').replace(/^\s+|\s+$/g, '');
       if (!txt || txt === '끝') continue;
-      if (txt.indexOf('백') !== -1 || txt.indexOf('우') !== -1) return 'interp';
+      if (txt.indexOf('백') !== -1 || txt.indexOf('우') !== -1 || txt.indexOf('해설') !== -1) return 'interp';
       if (/^[1-6]([,·\/\s]*[1-6])*$/.test(txt) || txt.indexOf('구역') !== -1) return 'env';
     }
     return null;
@@ -796,17 +796,6 @@ var ExcelManager = {
     return m ? Number(m[0]) : NaN;
   },
 
-  /* 엑셀 셀 해석 규칙:
-     - 빈칸 -> 순찰 (정상 출근)
-     - 전반 / 후반 -> 제외(null)
-     - ● / 휴 / 휴무 -> 휴무
-     - 연 / 연가 -> 연가
-     - 공 / 공가 -> 공가
-     - 병 / 병가 -> 병가
-     - 출 / 출장 -> 출장
-     - 백 / 우 -> 순찰 + 탐방지원센터
-     - 1~6, 2,3 등 -> 순찰 + 구역
-     - 기타 표기(특 등) -> 텍스트 그대로 */
   interpretCell: function(rawVal, placeType) {
     var text = (rawVal === null || rawVal === undefined)
       ? ''
@@ -824,6 +813,7 @@ var ExcelManager = {
     if (placeType === 'interp') {
       if (text.indexOf('백') !== -1) places.push('백운탐방지원센터');
       if (text.indexOf('우') !== -1) places.push('우이령탐방지원센터');
+      if (text.indexOf('해설') !== -1) places.push('해설');
     } else if (placeType === 'env') {
       var nums = text.match(/[1-6]/g);
       if (nums && nums.length > 0) {
@@ -862,7 +852,6 @@ var ExcelManager = {
     return { status: text, places: [] };
   },
 
-  /* 웹 상태를 엑셀 셀 표기로 역변환 */
   encodeCell: function(status, places, placeType) {
     var st = (typeof status === 'string') ? status.replace(/^\s+|\s+$/g, '') : '';
     if (!st || st === '미지정') return '';
@@ -872,8 +861,13 @@ var ExcelManager = {
         if (placeType === 'interp') {
           var tags = [];
           for (var i = 0; i < places.length; i++) {
-            if (places[i].indexOf('백운') !== -1) tags.push('백');
-            else if (places[i].indexOf('우이령') !== -1) tags.push('우');
+            if (places[i].indexOf('백운') !== -1) {
+              if (tags.indexOf('백') === -1) tags.push('백');
+            } else if (places[i].indexOf('우이령') !== -1) {
+              if (tags.indexOf('우') === -1) tags.push('우');
+            } else if (places[i].indexOf('해설') !== -1) {
+              if (tags.indexOf('해설') === -1) tags.push('해설');
+            }
           }
           if (tags.length > 0) return tags.join(',');
         } else if (placeType === 'env') {
@@ -912,7 +906,6 @@ var ExcelManager = {
     var rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
     rows = this.expandMergedCells(ws, rows);
 
-    // 4행(idx 3): 년, 5행(idx 4): 월, 6행(idx 5): 일, C열(idx 2)부터 '끝' 전까지
     var rowYear = rows[3] || [];
     var rowMonth = rows[4] || [];
     var rowDay = rows[5] || [];
@@ -948,7 +941,6 @@ var ExcelManager = {
     var warnings = [];
     var seenNames = {};
 
-    // 7행(idx 6)부터 아래로 내려가며 B열(idx 1)에 '끝'이 나올 때까지 모든 직원 탐색
     for (var r = 6; r < rows.length; r++) {
       var curRow = rows[r] || [];
       var rawName = curRow[1];
@@ -1039,7 +1031,7 @@ var ExcelManager = {
     sumEl.innerHTML =
       '<strong>인식 기간:</strong> ' + parsed.startDate + ' ~ ' + parsed.endDate + ' (' + parsed.dates.length + '일)<br>' +
       '<strong>인식 인원:</strong> ' + parsed.staffCount + '명 (직렬 ' + parsed.groups.length + '개, B7~\'끝\' 기준)<br>' +
-      '<strong>적용 규칙:</strong> 빈칸=순찰, ●=휴무, 연/연가=연가, 전반·후반 제외<br>' +
+      '<strong>적용 규칙:</strong> 빈칸=순찰, ●=휴무, 연/연가=연가, 해설=순찰+해설, 전반·후반 제외<br>' +
       '<strong>적용 방식:</strong> 기간 전체 저장 + 인원 명단 갱신 + 오늘 일정 포함 시 즉시 반영';
 
     if (parsed.warnings && parsed.warnings.length > 0) {
@@ -1394,11 +1386,11 @@ var UI = {
     var filtered = [];
 
     for (var i = 0; i < list.length; i++) {
-      if (valid.indexOf(list[i]) !== -1) {
+      if (valid.indexOf(list[i]) !== -1 && filtered.indexOf(list[i]) === -1) {
         filtered.push(list[i]);
       }
     }
-    if (placeType === 'env') {
+    if (placeType === 'env' || placeType === 'interp') {
       filtered.sort(function(a, b) {
         return valid.indexOf(a) - valid.indexOf(b);
       });
@@ -1480,26 +1472,19 @@ var UI = {
         btn.innerHTML = opt;
 
         btn.onclick = function() {
-          if (placeType === 'interp') {
-            pl[name] = isSelected ? [] : [opt];
-            Store.save();
-            self.closeMenus();
-            self.render();
-          } else {
-            var next = [];
-            for (var j = 0; j < currentList.length; j++) {
-              if (currentList[j] !== opt) next.push(currentList[j]);
-            }
-            if (!isSelected) next.push(opt);
-            next.sort(function(a, b) {
-              return options.indexOf(a) - options.indexOf(b);
-            });
-            if (next.length > 0) pl[name] = next;
-            else delete pl[name];
-            Store.save();
-            self.renderPlaceOptions();
-            self.render();
+          var next = [];
+          for (var j = 0; j < currentList.length; j++) {
+            if (currentList[j] !== opt) next.push(currentList[j]);
           }
+          if (!isSelected) next.push(opt);
+          next.sort(function(a, b) {
+            return options.indexOf(a) - options.indexOf(b);
+          });
+          if (next.length > 0) pl[name] = next;
+          else delete pl[name];
+          Store.save();
+          self.renderPlaceOptions();
+          self.render();
         };
         cell.appendChild(btn);
         optWrap.appendChild(cell);
@@ -1519,7 +1504,7 @@ var UI = {
 
     var menu = document.getElementById('placeMenu');
     menu.className = 'popup-menu open';
-    this.positionMenu(menu, e.clientX || 40, e.clientY || 40, 240, placeType === 'env' ? 230 : 175);
+    this.positionMenu(menu, e.clientX || 40, e.clientY || 40, 240, placeType === 'interp' ? 255 : 230);
   },
 
   render: function() {
