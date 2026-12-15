@@ -17,19 +17,20 @@ html, body {
   height: 100%;
   background-color: #684528;
   color: #1a2812;
-  font-family: "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans KR", Dotum, sans-serif;
+  font-family: "Malgun Gothic", "맑은 고딕", "Noto Sans KR", Dotum, sans-serif;
 }
 body.tv-mode {
   overflow: hidden;
 }
 
-/* 화면 회전 래퍼 */
+/* 화면 회전 래퍼 + TV 글자 누락 방지 */
 #rotator {
   width: 100%;
   min-height: 100%;
   background-color: #684528;
-  background-image: linear-gradient(180deg, #765030 0%, #5b3b20 100%);
   padding-bottom: 24px;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
 }
 body.tv-mode #rotator {
   position: fixed;
@@ -39,6 +40,17 @@ body.tv-mode #rotator {
   transform-origin: center center;
 }
 
+/* 회전 내부 요소 글자 사라짐(타일 누락) 방지 */
+body.tv-mode h1,
+body.tv-mode #time,
+body.tv-mode .stat,
+body.tv-mode .group-head,
+body.tv-mode .person,
+body.tv-mode .controls {
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+}
+
 .wrap {
   width: 100%;
   max-width: 1080px;
@@ -46,65 +58,45 @@ body.tv-mode #rotator {
   padding: 16px 20px 24px;
 }
 
-/* 상단 헤더 */
+/* 상단 헤더 (단순 block + float 구조) */
 .header-box {
-  position: relative;
   width: 100%;
-  min-height: 82px;
-  padding: 18px 22px;
+  padding: 18px 20px;
   background-color: #eef9dc;
   border: 2px solid #b7d68a;
   border-top: 6px solid #7cb827;
   border-radius: 12px;
   margin-bottom: 14px;
-}
-.header-table {
-  display: table;
-  width: 100%;
-}
-.header-title-cell {
-  display: table-cell;
-  vertical-align: middle;
-  text-align: center;
-}
-.header-clock-cell {
-  display: table-cell;
-  vertical-align: bottom;
-  text-align: right;
-  width: 110px;
+  overflow: hidden;
 }
 h1 {
-  margin: 0;
-  font-size: 30px;
+  margin: 0 0 6px 0;
+  font-size: 29px;
   font-weight: 700;
   color: #1a2812;
-  letter-spacing: -0.5px;
-  line-height: 1.25;
+  text-align: center;
+  line-height: 1.3;
 }
 #time {
   font-size: 16px;
   font-weight: 700;
   color: #566c49;
-  white-space: nowrap;
+  text-align: right;
+  line-height: 1.2;
 }
 
-/* 상단 출근/미출근 집계 */
+/* 상단 출근/미출근 집계 (float 2열) */
 .stats-row {
-  display: table;
   width: 100%;
-  table-layout: fixed;
+  overflow: hidden;
   margin-bottom: 14px;
 }
 .stat-col {
-  display: table-cell;
-  width: 50%;
-  vertical-align: top;
+  float: left;
+  width: 49%;
 }
-.stat-col:first-child {
-  padding-right: 6px;
-}
-.stat-col:last-child {
-  padding-left: 6px;
+.stat-col.right {
+  float: right;
 }
 .stat {
   background-color: #eef9dc;
@@ -141,34 +133,28 @@ h1 {
 /* 직렬 그룹 */
 .group {
   margin: 14px 0 18px;
+  clear: both;
 }
 .group-head {
-  display: table;
   width: 100%;
   margin-bottom: 9px;
-  padding: 8px 14px;
+  padding: 9px 14px;
   background-color: #ebf7d7;
   border: 2px solid #b7d68a;
   border-left: 6px solid #7cb827;
   border-radius: 10px;
+  overflow: hidden;
 }
-.group-head-title {
-  display: table-cell;
-  vertical-align: middle;
-}
-.group-head-title h2 {
+.group-head h2 {
+  float: left;
   margin: 0;
   font-size: 20px;
   font-weight: 700;
   color: #1a2812;
-}
-.group-head-count {
-  display: table-cell;
-  vertical-align: middle;
-  text-align: right;
+  line-height: 28px;
 }
 .group-count {
-  display: inline-block;
+  float: right;
   font-size: 14px;
   font-weight: 700;
   color: #49780e;
@@ -176,20 +162,22 @@ h1 {
   border: 1px solid #b7d68a;
   padding: 3px 11px;
   border-radius: 999px;
-  white-space: nowrap;
+  line-height: 20px;
 }
 
-/* 직원 카드 목록 (3열 고정 - 세로 TV 및 PC 공용) */
+/* 직원 카드 목록 (float 3열 고정 - TV 렌더링 안정성 최우선) */
 .card-list {
-  font-size: 0;
-  margin: 0 -5px;
+  width: 100%;
+  overflow: hidden;
 }
 .card-cell {
-  display: inline-block;
-  vertical-align: top;
-  width: 33.333%;
-  padding: 0 5px 10px;
-  font-size: 16px;
+  float: left;
+  width: 32%;
+  margin-right: 2%;
+  margin-bottom: 10px;
+}
+.card-cell.last-in-row {
+  margin-right: 0;
 }
 .person {
   min-height: 82px;
@@ -203,10 +191,8 @@ h1 {
   font-size: 22px;
   font-weight: 700;
   color: #1a2812;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   margin-bottom: 4px;
+  line-height: 1.25;
 }
 .person .meta-row {
   font-size: 15px;
@@ -215,11 +201,9 @@ h1 {
 }
 .person .status-text {
   display: inline-block;
-  vertical-align: middle;
 }
 .person .place-tag {
   display: inline-block;
-  vertical-align: middle;
   margin-left: 5px;
   color: #2f5908;
   background-color: #ffffff;
@@ -258,6 +242,7 @@ h1 {
 
 /* 하단 버튼 */
 .controls {
+  clear: both;
   margin-top: 12px;
   padding: 10px 12px;
   background-color: #ebf7d7;
@@ -312,17 +297,16 @@ button.danger {
   margin-bottom: 8px;
 }
 .popup-options {
-  font-size: 0;
-  margin: 0 -3px 6px;
+  overflow: hidden;
+  margin-bottom: 6px;
 }
 .option-wrap {
-  display: inline-block;
-  width: 50%;
-  padding: 3px;
-  vertical-align: top;
+  float: left;
+  width: 48%;
+  margin: 1%;
 }
 .popup-options.single-col .option-wrap {
-  width: 100%;
+  width: 98%;
 }
 .option-btn {
   width: 100%;
@@ -343,7 +327,7 @@ button.danger {
   margin-bottom: 6px;
 }
 .status-custom-input {
-  width: 156px;
+  width: 154px;
   border: 1px solid #9ec26d;
   border-radius: 7px;
   padding: 6px 8px;
@@ -379,14 +363,8 @@ button.danger {
   <div class="wrap">
     <header>
       <div class="header-box">
-        <div class="header-table">
-          <div class="header-title-cell">
-            <h1 id="title">우이분소 근무 현황</h1>
-          </div>
-          <div class="header-clock-cell">
-            <div id="time">--:--:--</div>
-          </div>
-        </div>
+        <h1 id="title">우이분소 근무 현황</h1>
+        <div id="time">--:--:--</div>
       </div>
     </header>
 
@@ -440,7 +418,7 @@ var CONFIG = {
 };
 
 /* =========================================================
-   2. 로컬 저장소 및 날짜 롤오버 (구형 브라우저 호환 ES5)
+   2. 로컬 저장소 및 날짜 롤오버
    ========================================================= */
 var Store = {
   keys: {
@@ -539,7 +517,7 @@ var Store = {
 };
 
 /* =========================================================
-   3. Firebase 실시간 동기화 (XMLHttpRequest 사용으로 TV 완벽 지원)
+   3. Firebase 실시간 동기화
    ========================================================= */
 var Sync = {
   lastSnapshot: '',
@@ -645,7 +623,7 @@ var Sync = {
 };
 
 /* =========================================================
-   4. 화면 렌더링 및 TV 90도 회전 계산 모듈
+   4. 화면 렌더링 및 TV 90도 회전 제어
    ========================================================= */
 var UI = {
   activeStatusTarget: null,
@@ -691,9 +669,8 @@ var UI = {
 
     if (this.isTvMode) {
       document.body.className = 'tv-mode';
-      // 가로(w) x 세로(h) TV 창을 90도 회전하므로 회전 박스의 폭=h, 높이=w
-      var leftPos = (w - h) / 2;
-      var topPos = (h - w) / 2;
+      var leftPos = Math.round((w - h) / 2);
+      var topPos = Math.round((h - w) / 2);
       var rotStr = 'rotate(' + this.rotateDeg + 'deg)';
 
       rotator.style.width = h + 'px';
@@ -962,7 +939,7 @@ var UI = {
     statsEl.innerHTML =
       '<div class="stats-row">' +
         '<div class="stat-col"><div class="stat present"><strong>' + presentCount + '</strong><span>출근</span></div></div>' +
-        '<div class="stat-col"><div class="stat absent"><strong>' + (totalCount - presentCount) + '</strong><span>미출근</span></div></div>' +
+        '<div class="stat-col right"><div class="stat absent"><strong>' + (totalCount - presentCount) + '</strong><span>미출근</span></div></div>' +
       '</div>';
 
     // 2. 직렬별 그룹 및 카드
@@ -980,15 +957,15 @@ var UI = {
         section.className = 'group';
         section.innerHTML =
           '<div class="group-head">' +
-            '<div class="group-head-title"><h2>' + g.name + '</h2></div>' +
-            '<div class="group-head-count"><span class="group-count">' + inCount + ' / ' + g.names.length + '명 출근</span></div>' +
+            '<h2>' + g.name + '</h2>' +
+            '<span class="group-count">' + inCount + ' / ' + g.names.length + '명 출근</span>' +
           '</div>';
 
         var list = document.createElement('div');
         list.className = 'card-list';
 
         for (var j = 0; j < g.names.length; j++) {
-          (function(name) {
+          (function(name, idx) {
             var rawSt = (typeof att[name] === 'string') ? att[name].replace(/^\s+|\s+$/g, '') : '';
             var status = rawSt || '미지정';
             var places = (status === '순찰') ? self.getNormalizedPlaces(name, g.placeType) : [];
@@ -1001,7 +978,7 @@ var UI = {
               ? '<span class="place-tag">' + places.join(', ') + '</span>' : '';
 
             var cell = document.createElement('div');
-            cell.className = 'card-cell';
+            cell.className = ((idx + 1) % 3 === 0) ? 'card-cell last-in-row' : 'card-cell';
 
             var card = document.createElement('div');
             card.className = 'person ' + stClass;
@@ -1021,7 +998,7 @@ var UI = {
 
             cell.appendChild(card);
             list.appendChild(cell);
-          })(g.names[j]);
+          })(g.names[j], j);
         }
 
         section.appendChild(list);
