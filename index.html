@@ -2,208 +2,403 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>우이분소 근무 현황</title>
 <style>
-:root {
-  --wood-mid: #684528;
-  --lime-accent: #7cb827;
-  --lime-deep: #49780e;
-  --line: #b7d68a;
-  --text: #1a2812;
-  --muted: #566c49;
+* {
+  box-sizing: border-box;
+  -webkit-box-sizing: border-box;
 }
-* { box-sizing: border-box; }
 html, body {
   margin: 0;
   padding: 0;
   width: 100%;
   height: 100%;
-  background-color: var(--wood-mid);
+  background-color: #684528;
+  color: #1a2812;
+  font-family: "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans KR", Dotum, sans-serif;
+}
+body.tv-mode {
   overflow: hidden;
 }
-body {
-  color: var(--text);
-  font-family: "KoPub 돋움체", KoPubDotum, "Malgun Gothic", Arial, sans-serif;
-}
 
-/* 화면 회전 래퍼 (기본: 일반 화면) */
+/* 화면 회전 래퍼 */
 #rotator {
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
+  min-height: 100%;
+  background-color: #684528;
+  background-image: linear-gradient(180deg, #765030 0%, #5b3b20 100%);
+  padding-bottom: 24px;
+}
+body.tv-mode #rotator {
+  position: fixed;
   overflow-y: auto;
   overflow-x: hidden;
-  background-color: var(--wood-mid);
-  background-image:
-    radial-gradient(circle at 20% 15%, rgba(173,122,76,.28) 0%, transparent 45%),
-    radial-gradient(circle at 82% 78%, rgba(56,34,17,.45) 0%, transparent 50%),
-    linear-gradient(180deg, rgba(118,80,48,.35) 0%, rgba(76,49,27,.45) 100%),
-    repeating-linear-gradient(0deg, transparent, transparent 28px, rgba(51,30,14,.18) 29px, transparent 30px);
+  -webkit-transform-origin: center center;
+  transform-origin: center center;
 }
 
-/* TV 세로 거치 모드: 가로 신호를 90도 회전해 세로 화면처럼 표시 */
-body.tv-portrait #rotator {
-  position: fixed;
-  top: 0;
-  left: 100vw;
-  width: 100vh;
-  height: 100vw;
-  transform: rotate(90deg); /* 반대로 돌렸을 경우 rotate(-90deg) 및 left: 0; top: 100vh; 로 변경 */
-  transform-origin: top left;
+.wrap {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 16px 20px 24px;
 }
 
-header { width: 100%; max-width: 1200px; margin: 16px auto 0; padding: 0 3vw; }
+/* 상단 헤더 */
 .header-box {
-  position: relative; display: flex; align-items: center; justify-content: flex-end;
-  min-height: 84px; padding: 18px 22px 16px;
-  background: linear-gradient(180deg, #f5fce8 0%, #e5f4ce 100%);
-  border: 1.5px solid var(--line); border-top: 6px solid var(--lime-accent);
-  border-radius: 14px; box-shadow: 0 4px 14px rgba(28,16,7,.28);
+  position: relative;
+  width: 100%;
+  min-height: 82px;
+  padding: 18px 22px;
+  background-color: #eef9dc;
+  border: 2px solid #b7d68a;
+  border-top: 6px solid #7cb827;
+  border-radius: 12px;
+  margin-bottom: 14px;
+}
+.header-table {
+  display: table;
+  width: 100%;
+}
+.header-title-cell {
+  display: table-cell;
+  vertical-align: middle;
+  text-align: center;
+}
+.header-clock-cell {
+  display: table-cell;
+  vertical-align: bottom;
+  text-align: right;
+  width: 110px;
 }
 h1 {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  max-width: calc(100% - 210px); margin: 0; font-size: clamp(20px, 2.7vw, 34px);
-  font-weight: 700; letter-spacing: -0.6px; text-align: center;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2;
+  margin: 0;
+  font-size: 30px;
+  font-weight: 700;
+  color: #1a2812;
+  letter-spacing: -0.5px;
+  line-height: 1.25;
 }
-.clock {
-  position: relative; z-index: 1; text-align: right; color: var(--muted);
-  min-width: 88px; padding-left: 12px; align-self: flex-end; transform: translateY(8px);
+#time {
+  font-size: 16px;
+  font-weight: 700;
+  color: #566c49;
+  white-space: nowrap;
 }
-#time { font-size: clamp(12px, 1.35vw, 16px); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-main { padding: 12px 3vw 20px; max-width: 1200px; margin: 0 auto; }
 
-/* 상단 통계 */
-.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+/* 상단 출근/미출근 집계 */
+.stats-row {
+  display: table;
+  width: 100%;
+  table-layout: fixed;
+  margin-bottom: 14px;
+}
+.stat-col {
+  display: table-cell;
+  width: 50%;
+  vertical-align: top;
+}
+.stat-col:first-child {
+  padding-right: 6px;
+}
+.stat-col:last-child {
+  padding-left: 6px;
+}
 .stat {
-  background: linear-gradient(145deg, #f6fcea 0%, #e6f5cf 100%);
-  border: 1.5px solid var(--line); border-radius: 10px; padding: 9px 14px;
-  box-shadow: 0 3px 10px rgba(28,16,7,.2);
+  background-color: #eef9dc;
+  border: 2px solid #b7d68a;
+  border-radius: 10px;
+  padding: 10px 16px;
 }
-.stat strong { display: block; font-size: clamp(22px, 3vw, 32px); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.08; }
-.stat span { display: block; color: var(--muted); font-size: clamp(12px, 1.35vw, 14px); font-weight: 700; margin-top: 2px; }
-.stat[data-group="present"] { border-top: 4px solid var(--lime-accent); }
-.stat[data-group="present"] strong { color: var(--lime-deep); }
-.stat[data-group="absent"] { border-top: 4px solid #8fa86e; }
-.stat[data-group="absent"] strong { color: #495d36; }
+.stat.present {
+  border-top: 5px solid #7cb827;
+}
+.stat.present strong {
+  color: #49780e;
+}
+.stat.absent {
+  border-top: 5px solid #8fa86e;
+}
+.stat.absent strong {
+  color: #495d36;
+}
+.stat strong {
+  display: block;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.stat span {
+  display: block;
+  margin-top: 4px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #566c49;
+}
 
-/* 직렬별 그룹 */
-.group { margin: 12px 0 16px; }
+/* 직렬 그룹 */
+.group {
+  margin: 14px 0 18px;
+}
 .group-head {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  margin-bottom: 8px; padding: 7px 14px;
-  background: linear-gradient(90deg, #f3fae7 0%, #e3f3c9 100%);
-  border: 1.5px solid var(--line); border-left: 5px solid var(--lime-accent);
-  border-radius: 10px; box-shadow: 0 3px 10px rgba(28,16,7,.2);
+  display: table;
+  width: 100%;
+  margin-bottom: 9px;
+  padding: 8px 14px;
+  background-color: #ebf7d7;
+  border: 2px solid #b7d68a;
+  border-left: 6px solid #7cb827;
+  border-radius: 10px;
 }
-.group-head h2 { font-size: clamp(16px, 2vw, 21px); margin: 0; font-weight: 700; }
+.group-head-title {
+  display: table-cell;
+  vertical-align: middle;
+}
+.group-head-title h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: #1a2812;
+}
+.group-head-count {
+  display: table-cell;
+  vertical-align: middle;
+  text-align: right;
+}
 .group-count {
-  font-size: clamp(13px, 1.5vw, 15px); font-weight: 700; color: var(--lime-deep);
-  background: #fff; border: 1px solid var(--line); padding: 3px 11px; border-radius: 999px; white-space: nowrap;
+  display: inline-block;
+  font-size: 14px;
+  font-weight: 700;
+  color: #49780e;
+  background-color: #ffffff;
+  border: 1px solid #b7d68a;
+  padding: 3px 11px;
+  border-radius: 999px;
+  white-space: nowrap;
 }
-.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
 
-/* TV 세로 회전 시 세로 비율에 맞춰 3열 그리드 및 가독성 최적화 */
-body.tv-portrait header { max-width: 100%; padding: 0 24px; margin-top: 18px; }
-body.tv-portrait main { max-width: 100%; padding: 14px 24px 24px; }
-body.tv-portrait h1 { font-size: 32px; max-width: calc(100% - 220px); }
-body.tv-portrait #time { font-size: 16px; }
-body.tv-portrait .stat strong { font-size: 32px; }
-body.tv-portrait .stat span { font-size: 15px; }
-body.tv-portrait .group { margin: 14px 0 18px; }
-body.tv-portrait .group-head h2 { font-size: 21px; }
-body.tv-portrait .group-count { font-size: 15px; }
-body.tv-portrait .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-body.tv-portrait .person { min-height: 86px; padding: 12px 14px; }
-body.tv-portrait .person .name { font-size: 23px; }
-body.tv-portrait .person .meta-row { font-size: 15.5px; }
-body.tv-portrait .person .place-tag { font-size: 13.5px; }
-
-/* 직원 카드 */
+/* 직원 카드 목록 (3열 고정 - 세로 TV 및 PC 공용) */
+.card-list {
+  font-size: 0;
+  margin: 0 -5px;
+}
+.card-cell {
+  display: inline-block;
+  vertical-align: top;
+  width: 33.333%;
+  padding: 0 5px 10px;
+  font-size: 16px;
+}
 .person {
-  min-height: 78px; padding: 10px 13px;
-  background: linear-gradient(150deg, #f7fdec 0%, #e7f6d0 100%);
-  border: 1.5px solid var(--line); border-radius: 11px;
-  display: flex; flex-direction: column; justify-content: center; gap: 4px;
-  cursor: pointer; user-select: none; box-shadow: 0 3px 9px rgba(28,16,7,.22);
-  transition: transform .08s ease, border-color .15s ease, opacity .15s ease;
+  min-height: 82px;
+  padding: 11px 13px;
+  background-color: #eef9dc;
+  border: 2px solid #b7d68a;
+  border-radius: 10px;
+  cursor: pointer;
 }
-.person:hover { border-color: var(--lime-deep); }
-.person:active { transform: scale(.98); }
-.person:focus-visible { outline: 2px solid var(--lime-deep); outline-offset: 2px; }
-.person .name { font-size: clamp(16px, 2.1vw, 22px); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.person .meta-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: clamp(12.5px, 1.55vw, 15px); font-weight: 700; }
+.person .name {
+  font-size: 22px;
+  font-weight: 700;
+  color: #1a2812;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 4px;
+}
+.person .meta-row {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.person .status-text {
+  display: inline-block;
+  vertical-align: middle;
+}
 .person .place-tag {
-  color: #2f5908; background: rgba(255,255,255,.82); border: 1px solid #a6c976;
-  border-radius: 6px; padding: 1px 6px; font-size: clamp(11px, 1.35vw, 13px);
-  max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 5px;
+  color: #2f5908;
+  background-color: #ffffff;
+  border: 1px solid #a6c976;
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-size: 13px;
 }
-.person[data-status="순찰"] { border: 2px solid var(--lime-deep); background: linear-gradient(145deg, #eef9dc 0%, #d7efa9 100%); }
-.person[data-status="순찰"] .status-text { color: var(--lime-deep); }
-.person:not([data-status="순찰"]):not([data-status="미지정"]) { opacity: .44; background: #dce5cf; border-color: #b2c29d; box-shadow: none; }
-.person:not([data-status="순찰"]):not([data-status="미지정"]) .name { color: #4b5a3d; }
-.person:not([data-status="순찰"]):not([data-status="미지정"]) .status-text { color: #5e6e4f; }
-.person[data-status="미지정"] { border-style: dashed; border-color: #a5c776; background: #f2fae5; }
-.person[data-status="미지정"] .status-text { color: var(--muted); }
 
-/* 하단 버튼 및 팝업 */
+/* 상태별 카드 스타일 */
+.person.st-patrol {
+  border: 2px solid #49780e;
+  background-color: #e1f4c0;
+}
+.person.st-patrol .status-text {
+  color: #49780e;
+}
+.person.st-off {
+  background-color: #cfd8c2;
+  border-color: #a8b794;
+}
+.person.st-off .name {
+  color: #5b694d;
+}
+.person.st-off .status-text {
+  color: #677559;
+}
+.person.st-none {
+  border-style: dashed;
+  border-color: #9ec070;
+  background-color: #f3fbe6;
+}
+.person.st-none .status-text {
+  color: #566c49;
+}
+
+/* 하단 버튼 */
 .controls {
-  margin-top: 12px; padding: 8px 12px;
-  background: linear-gradient(145deg, #f4fbe8 0%, #e3f3c9 100%);
-  border: 1.5px solid var(--line); border-radius: 10px;
-  display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; box-shadow: 0 3px 10px rgba(28,16,7,.2);
+  margin-top: 12px;
+  padding: 10px 12px;
+  background-color: #ebf7d7;
+  border: 2px solid #b7d68a;
+  border-radius: 10px;
+  text-align: center;
 }
-button { border: 0; border-radius: 8px; padding: 7px 12px; font-size: 13px; font-weight: 700; cursor: pointer; transition: background-color .15s ease; }
-button.secondary { background: var(--lime-deep); color: #fff; }
-button.secondary:hover { background: #385d09; }
-button.ghost { background: #fff; color: var(--lime-deep); border: 1px solid #a9ca7a; }
-button.ghost:hover { background: #eef9dc; }
-button.danger { background: #f6ebe6; color: #8f3524; border: 1px solid #e4c7bc; }
-button.danger:hover { background: #edd8cf; }
+button {
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 13px;
+  margin: 3px;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+button.secondary {
+  background-color: #49780e;
+  color: #ffffff;
+}
+button.ghost {
+  background-color: #ffffff;
+  color: #49780e;
+  border: 1px solid #a9ca7a;
+}
+button.danger {
+  background-color: #f6ebe6;
+  color: #8f3524;
+  border: 1px solid #e4c7bc;
+}
 
+/* 팝업 메뉴 */
 .popup-menu {
-  position: fixed; z-index: 999; width: 240px; padding: 10px;
-  background: #f7fdec; border: 2px solid var(--lime-deep); border-radius: 12px;
-  box-shadow: 0 10px 26px rgba(24,14,6,.42); display: none;
+  position: fixed;
+  z-index: 999;
+  width: 240px;
+  padding: 10px;
+  background-color: #f7fdec;
+  border: 2px solid #49780e;
+  border-radius: 12px;
+  display: none;
 }
-.popup-menu.open { display: block; }
-.popup-title { font-size: 14px; font-weight: 700; padding: 2px 6px 8px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
-.popup-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
-.popup-options.single-col { grid-template-columns: 1fr; }
-.option-btn { background: #e7f6d0; color: var(--text); border: 1px solid #a9ca7a; border-radius: 7px; padding: 8px; font-size: 13px; }
-.option-btn:hover { background: #d6ebb6; }
-.option-btn.active { background: var(--lime-deep); color: #fff; border-color: var(--lime-deep); }
-.status-custom-row { display: flex; gap: 5px; margin-bottom: 6px; }
-.status-custom-input { flex: 1; min-width: 0; border: 1px solid #9ec26d; border-radius: 7px; padding: 6px 8px; font-size: 13px; background: #fff; }
-.status-custom-apply { background: var(--lime-deep); color: #fff; border-radius: 7px; padding: 6px 10px; font-size: 12.5px; }
-.popup-clear { width: 100%; background: #f6ebe6; color: #8f3524; border: 1px solid #e4c7bc; border-radius: 7px; padding: 7px 10px; font-size: 12.5px; }
-
-@media (max-width: 760px) {
-  body:not(.tv-portrait) .header-box { flex-direction: column; justify-content: center; text-align: center; min-height: auto; padding: 18px 16px 16px; }
-  body:not(.tv-portrait) h1 { position: static; transform: none; max-width: 100%; white-space: normal; }
-  body:not(.tv-portrait) .clock { text-align: center; align-self: center; min-width: 0; padding-left: 0; transform: none; padding-top: 6px; }
-  body:not(.tv-portrait) .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.popup-menu.open {
+  display: block;
+}
+.popup-title {
+  font-size: 14px;
+  font-weight: 700;
+  padding: 2px 6px 8px;
+  border-bottom: 1px solid #b7d68a;
+  margin-bottom: 8px;
+}
+.popup-options {
+  font-size: 0;
+  margin: 0 -3px 6px;
+}
+.option-wrap {
+  display: inline-block;
+  width: 50%;
+  padding: 3px;
+  vertical-align: top;
+}
+.popup-options.single-col .option-wrap {
+  width: 100%;
+}
+.option-btn {
+  width: 100%;
+  margin: 0;
+  background-color: #e7f6d0;
+  color: #1a2812;
+  border: 1px solid #a9ca7a;
+  border-radius: 7px;
+  padding: 8px 6px;
+  font-size: 13px;
+}
+.option-btn.active {
+  background-color: #49780e;
+  color: #ffffff;
+  border-color: #49780e;
+}
+.status-custom-row {
+  margin-bottom: 6px;
+}
+.status-custom-input {
+  width: 156px;
+  border: 1px solid #9ec26d;
+  border-radius: 7px;
+  padding: 6px 8px;
+  font-size: 13px;
+  background-color: #ffffff;
+  vertical-align: middle;
+}
+.status-custom-apply {
+  width: 54px;
+  margin: 0 0 0 4px;
+  background-color: #49780e;
+  color: #ffffff;
+  border-radius: 7px;
+  padding: 7px 6px;
+  font-size: 12px;
+  vertical-align: middle;
+}
+.popup-clear {
+  width: 100%;
+  margin: 0;
+  background-color: #f6ebe6;
+  color: #8f3524;
+  border: 1px solid #e4c7bc;
+  border-radius: 7px;
+  padding: 7px 10px;
+  font-size: 12px;
 }
 </style>
 </head>
 <body>
 
 <div id="rotator">
-  <header>
-    <div class="header-box">
-      <h1 id="title">우이분소 근무 현황</h1>
-      <div class="clock"><div id="time">--:--:--</div></div>
-    </div>
-  </header>
+  <div class="wrap">
+    <header>
+      <div class="header-box">
+        <div class="header-table">
+          <div class="header-title-cell">
+            <h1 id="title">우이분소 근무 현황</h1>
+          </div>
+          <div class="header-clock-cell">
+            <div id="time">--:--:--</div>
+          </div>
+        </div>
+      </div>
+    </header>
 
-  <main>
-    <div class="stats" id="stats"></div>
-    <div id="groups"></div>
-    <div class="controls" id="controls"></div>
-  </main>
+    <main>
+      <div id="stats"></div>
+      <div id="groups"></div>
+      <div class="controls" id="controls"></div>
+    </main>
+  </div>
 
   <!-- 근무 상태 팝업 -->
-  <div class="popup-menu" id="statusMenu" role="dialog" aria-label="근무 상태 선택">
+  <div class="popup-menu" id="statusMenu">
     <div class="popup-title">근무 상태 선택</div>
     <div class="popup-options" id="statusOptions"></div>
     <div class="status-custom-row">
@@ -214,7 +409,7 @@ button.danger:hover { background: #edd8cf; }
   </div>
 
   <!-- 근무 장소 팝업 -->
-  <div class="popup-menu" id="placeMenu" role="dialog" aria-label="근무 장소 선택">
+  <div class="popup-menu" id="placeMenu">
     <div class="popup-title" id="placeMenuTitle">근무 장소 선택</div>
     <div class="popup-options" id="placeOptions"></div>
     <button type="button" class="popup-clear" id="placeClearBtn">초기화</button>
@@ -223,12 +418,12 @@ button.danger:hover { background: #edd8cf; }
 
 <script>
 /* =========================================================
-   1. 기본 설정 (직원 명단, 구역, Firebase DB 정보)
+   1. 기본 설정
    ========================================================= */
-const CONFIG = {
+var CONFIG = {
   dbUrl: 'https://uigunmoopyo-default-rtdb.firebaseio.com',
   nodePath: '/wooi-branch-board/state.json',
-  syncIntervalMs: 2000,
+  syncIntervalMs: 2500,
   groups: [
     { name: '일반직', names: ['분소장', '김관형', '전수진', '정유진', '고도영'], placeType: null },
     { name: '공무직(탐방해설)', names: ['여은주', '김계은', '지미자', '유윤희'], placeType: 'interp' },
@@ -245,16 +440,17 @@ const CONFIG = {
 };
 
 /* =========================================================
-   2. 로컬 저장소 및 날짜 롤오버 관리
+   2. 로컬 저장소 및 날짜 롤오버 (구형 브라우저 호환 ES5)
    ========================================================= */
-const Store = {
+var Store = {
   keys: {
     date: 'office-attendance-date-v1',
     todayAtt: 'office-attendance-status-v4',
     todayPl: 'office-attendance-places-v2',
     tmAtt: 'office-tomorrow-attendance-v1',
     tmPl: 'office-tomorrow-places-v1',
-    tvMode: 'office-tv-portrait-mode-v1'
+    tvMode: 'office-tv-portrait-mode-v2',
+    tvDir: 'office-tv-portrait-dir-v1'
   },
   state: {
     isTomorrow: false,
@@ -264,18 +460,34 @@ const Store = {
     tmPl: {}
   },
 
-  getDateKey(offsetDays = 0) {
-    const d = new Date();
-    d.setDate(d.getDate() + offsetDays);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  pad2: function(n) {
+    return n < 10 ? '0' + n : '' + n;
   },
 
-  safeParse(key) {
-    try { return JSON.parse(localStorage.getItem(key)) || {}; }
-    catch { return {}; }
+  getDateKey: function(offsetDays) {
+    var d = new Date();
+    d.setDate(d.getDate() + (offsetDays || 0));
+    return d.getFullYear() + '-' + this.pad2(d.getMonth() + 1) + '-' + this.pad2(d.getDate());
   },
 
-  load() {
+  safeParse: function(key) {
+    try {
+      var raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) {
+      return {};
+    }
+  },
+
+  cloneObj: function(obj) {
+    try {
+      return JSON.parse(JSON.stringify(obj || {}));
+    } catch (e) {
+      return {};
+    }
+  },
+
+  load: function() {
     this.state.todayAtt = this.safeParse(this.keys.todayAtt);
     this.state.todayPl = this.safeParse(this.keys.todayPl);
     this.state.tmAtt = this.safeParse(this.keys.tmAtt);
@@ -283,25 +495,31 @@ const Store = {
     this.checkRollover(false);
   },
 
-  save(shouldSync = true) {
-    localStorage.setItem(this.keys.date, this.getDateKey(0));
-    localStorage.setItem(this.keys.todayAtt, JSON.stringify(this.state.todayAtt));
-    localStorage.setItem(this.keys.todayPl, JSON.stringify(this.state.todayPl));
-    localStorage.setItem(this.keys.tmAtt, JSON.stringify(this.state.tmAtt));
-    localStorage.setItem(this.keys.tmPl, JSON.stringify(this.state.tmPl));
-    if (shouldSync) Sync.push();
+  save: function(shouldSync) {
+    try {
+      localStorage.setItem(this.keys.date, this.getDateKey(0));
+      localStorage.setItem(this.keys.todayAtt, JSON.stringify(this.state.todayAtt));
+      localStorage.setItem(this.keys.todayPl, JSON.stringify(this.state.todayPl));
+      localStorage.setItem(this.keys.tmAtt, JSON.stringify(this.state.tmAtt));
+      localStorage.setItem(this.keys.tmPl, JSON.stringify(this.state.tmPl));
+    } catch (e) {}
+    if (shouldSync !== false) {
+      Sync.push();
+    }
   },
 
-  checkRollover(shouldSync = true) {
-    const currentKey = this.getDateKey(0);
-    const savedKey = localStorage.getItem(this.keys.date);
+  checkRollover: function(shouldSync) {
+    var currentKey = this.getDateKey(0);
+    var savedKey = null;
+    try { savedKey = localStorage.getItem(this.keys.date); } catch (e) {}
+
     if (!savedKey) {
-      localStorage.setItem(this.keys.date, currentKey);
+      try { localStorage.setItem(this.keys.date, currentKey); } catch (e) {}
       return false;
     }
     if (savedKey !== currentKey) {
-      this.state.todayAtt = { ...this.state.tmAtt };
-      this.state.todayPl = JSON.parse(JSON.stringify(this.state.tmPl || {}));
+      this.state.todayAtt = this.cloneObj(this.state.tmAtt);
+      this.state.todayPl = this.cloneObj(this.state.tmPl);
       this.state.tmAtt = {};
       this.state.tmPl = {};
       this.state.isTomorrow = false;
@@ -311,24 +529,29 @@ const Store = {
     return false;
   },
 
-  getActiveAtt() { return this.state.isTomorrow ? this.state.tmAtt : this.state.todayAtt; },
-  getActivePl() { return this.state.isTomorrow ? this.state.tmPl : this.state.todayPl; }
+  getActiveAtt: function() {
+    return this.state.isTomorrow ? this.state.tmAtt : this.state.todayAtt;
+  },
+
+  getActivePl: function() {
+    return this.state.isTomorrow ? this.state.tmPl : this.state.todayPl;
+  }
 };
 
 /* =========================================================
-   3. Firebase 실시간 동기화 모듈
+   3. Firebase 실시간 동기화 (XMLHttpRequest 사용으로 TV 완벽 지원)
    ========================================================= */
-const Sync = {
+var Sync = {
   lastSnapshot: '',
   isApplying: false,
   isFetching: false,
 
-  getUrl() {
-    const base = CONFIG.dbUrl.trim().replace(/\/+$/, '');
-    return base ? `${base}${CONFIG.nodePath}` : '';
+  getUrl: function() {
+    var base = CONFIG.dbUrl.replace(/^\s+|\s+$/g, '').replace(/\/+$/, '');
+    return base ? (base + CONFIG.nodePath) : '';
   },
 
-  getSnapshot(data) {
+  getSnapshot: function(data) {
     return JSON.stringify({
       dateKey: data.dateKey || Store.getDateKey(0),
       todayAttendance: data.todayAttendance || {},
@@ -338,35 +561,34 @@ const Sync = {
     });
   },
 
-  async push() {
-    const url = this.getUrl();
+  push: function() {
+    var url = this.getUrl();
     if (!url || this.isApplying) return;
 
-    const payload = {
+    var payload = {
       dateKey: Store.getDateKey(0),
       todayAttendance: Store.state.todayAtt,
       todayPlaces: Store.state.todayPl,
       tomorrowAttendance: Store.state.tmAtt,
       tomorrowPlaces: Store.state.tmPl,
-      updatedAt: Date.now()
+      updatedAt: new Date().getTime()
     };
 
-    const snap = this.getSnapshot(payload);
+    var snap = this.getSnapshot(payload);
     if (snap === this.lastSnapshot) return;
     this.lastSnapshot = snap;
 
     try {
-      await fetch(url, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-    } catch (e) { /* 오프라인 시 로컬 유지 */ }
+      var xhr = new XMLHttpRequest();
+      xhr.open('PUT', url, true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.send(JSON.stringify(payload));
+    } catch (e) {}
   },
 
-  applyRemote(data) {
+  applyRemote: function(data) {
     if (!data || typeof data !== 'object') return;
-    const snap = this.getSnapshot(data);
+    var snap = this.getSnapshot(data);
     if (snap === this.lastSnapshot) return;
 
     this.lastSnapshot = snap;
@@ -377,7 +599,9 @@ const Sync = {
     Store.state.tmAtt = data.tomorrowAttendance || {};
     Store.state.tmPl = data.tomorrowPlaces || {};
 
-    localStorage.setItem(Store.keys.date, data.dateKey || Store.getDateKey(0));
+    try {
+      localStorage.setItem(Store.keys.date, data.dateKey || Store.getDateKey(0));
+    } catch (e) {}
     Store.save(false);
     Store.checkRollover(false);
 
@@ -386,135 +610,228 @@ const Sync = {
     this.isApplying = false;
   },
 
-  start() {
-    const url = this.getUrl();
-    if (!url) return;
+  poll: function() {
+    var self = this;
+    var url = this.getUrl();
+    if (!url || this.isFetching) return;
 
-    const poll = async () => {
-      if (this.isFetching) return;
-      this.isFetching = true;
-      try {
-        const res = await fetch(`${url}?t=${Date.now()}`, { cache: 'no-store' });
-        if (res.ok) {
-          const json = await res.json();
-          if (json) this.applyRemote(json);
+    this.isFetching = true;
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', url + '?t=' + new Date().getTime(), true);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4) {
+          self.isFetching = false;
+          if (xhr.status >= 200 && xhr.status < 300 && xhr.responseText) {
+            try {
+              var json = JSON.parse(xhr.responseText);
+              if (json) self.applyRemote(json);
+            } catch (e) {}
+          }
         }
-      } catch (e) { /* 네트워크 일시 오류 무시 */ }
-      finally { this.isFetching = false; }
-    };
+      };
+      xhr.onerror = function() { self.isFetching = false; };
+      xhr.send();
+    } catch (e) {
+      this.isFetching = false;
+    }
+  },
 
-    poll();
-    setInterval(poll, CONFIG.syncIntervalMs);
+  start: function() {
+    var self = this;
+    this.poll();
+    setInterval(function() { self.poll(); }, CONFIG.syncIntervalMs);
   }
 };
 
 /* =========================================================
-   4. 화면 렌더링 및 팝업/회전 제어 모듈
+   4. 화면 렌더링 및 TV 90도 회전 계산 모듈
    ========================================================= */
-const UI = {
+var UI = {
   activeStatusTarget: null,
   activePlaceTarget: null,
+  isTvMode: false,
+  rotateDeg: 90,
 
-  els: {
-    title: document.getElementById('title'),
-    time: document.getElementById('time'),
-    stats: document.getElementById('stats'),
-    groups: document.getElementById('groups'),
-    controls: document.getElementById('controls'),
-    statusMenu: document.getElementById('statusMenu'),
-    statusOptions: document.getElementById('statusOptions'),
-    statusInput: document.getElementById('statusCustomInput'),
-    placeMenu: document.getElementById('placeMenu'),
-    placeTitle: document.getElementById('placeMenuTitle'),
-    placeOptions: document.getElementById('placeOptions')
+  getQueryParam: function(key) {
+    var search = window.location.search.replace(/^\?/, '');
+    if (!search) return null;
+    var parts = search.split('&');
+    for (var i = 0; i < parts.length; i++) {
+      var kv = parts[i].split('=');
+      if (decodeURIComponent(kv[0]) === key) {
+        return kv.length > 1 ? decodeURIComponent(kv[1]) : '';
+      }
+    }
+    return null;
   },
 
-  initOrientation() {
-    const params = new URLSearchParams(location.search);
-    const saved = localStorage.getItem(Store.keys.tvMode);
-    let isTvPortrait;
+  initOrientation: function() {
+    var tvParam = this.getQueryParam('tv');
+    var savedMode = null;
+    var savedDir = null;
+    try {
+      savedMode = localStorage.getItem(Store.keys.tvMode);
+      savedDir = localStorage.getItem(Store.keys.tvDir);
+    } catch (e) {}
 
-    if (params.get('tv') === '1') isTvPortrait = true;
-    else if (params.get('tv') === '0') isTvPortrait = false;
-    else if (saved !== null) isTvPortrait = saved === '1';
-    else isTvPortrait = window.innerWidth > window.innerHeight; // 가로 화면이면 기본 TV 세로회전 모드 적용
+    if (tvParam === '1') this.isTvMode = true;
+    else if (tvParam === '0') this.isTvMode = false;
+    else if (savedMode !== null) this.isTvMode = (savedMode === '1');
+    else this.isTvMode = (window.innerWidth > window.innerHeight);
 
-    document.body.classList.toggle('tv-portrait', isTvPortrait);
+    this.rotateDeg = (savedDir === '-90') ? -90 : 90;
+    this.applyRotationLayout();
   },
 
-  toggleOrientation() {
-    const next = !document.body.classList.contains('tv-portrait');
-    document.body.classList.toggle('tv-portrait', next);
-    localStorage.setItem(Store.keys.tvMode, next ? '1' : '0');
+  applyRotationLayout: function() {
+    var rotator = document.getElementById('rotator');
+    var w = window.innerWidth || document.documentElement.clientWidth;
+    var h = window.innerHeight || document.documentElement.clientHeight;
+
+    if (this.isTvMode) {
+      document.body.className = 'tv-mode';
+      // 가로(w) x 세로(h) TV 창을 90도 회전하므로 회전 박스의 폭=h, 높이=w
+      var leftPos = (w - h) / 2;
+      var topPos = (h - w) / 2;
+      var rotStr = 'rotate(' + this.rotateDeg + 'deg)';
+
+      rotator.style.width = h + 'px';
+      rotator.style.height = w + 'px';
+      rotator.style.left = leftPos + 'px';
+      rotator.style.top = topPos + 'px';
+      rotator.style.webkitTransform = rotStr;
+      rotator.style.transform = rotStr;
+    } else {
+      document.body.className = '';
+      rotator.style.width = '100%';
+      rotator.style.height = 'auto';
+      rotator.style.left = '0';
+      rotator.style.top = '0';
+      rotator.style.webkitTransform = 'none';
+      rotator.style.transform = 'none';
+    }
+  },
+
+  toggleTvMode: function() {
+    this.isTvMode = !this.isTvMode;
+    try { localStorage.setItem(Store.keys.tvMode, this.isTvMode ? '1' : '0'); } catch (e) {}
     this.closeMenus();
+    this.applyRotationLayout();
     this.render();
   },
 
-  initEvents() {
-    document.getElementById('statusCustomApplyBtn').addEventListener('click', () => {
-      this.setStatus(this.activeStatusTarget, this.els.statusInput.value);
-    });
-    this.els.statusInput.addEventListener('keydown', e => {
-      if (e.key === 'Enter') { e.preventDefault(); this.setStatus(this.activeStatusTarget, this.els.statusInput.value); }
-      if (e.key === 'Escape') this.closeMenus();
-    });
-    document.getElementById('statusClearBtn').addEventListener('click', () => {
-      this.setStatus(this.activeStatusTarget, '');
-    });
-    document.getElementById('placeClearBtn').addEventListener('click', () => {
-      if (!this.activePlaceTarget) return;
-      delete Store.getActivePl()[this.activePlaceTarget.name];
-      Store.save();
-      this.closeMenus();
-      this.render();
-    });
-
-    document.addEventListener('click', e => {
-      if (this.els.statusMenu.classList.contains('open') && !this.els.statusMenu.contains(e.target)) this.closeMenus();
-      if (this.els.placeMenu.classList.contains('open') && !this.els.placeMenu.contains(e.target)) this.closeMenus();
-    });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') this.closeMenus(); });
+  flipRotateDirection: function() {
+    this.rotateDeg = (this.rotateDeg === 90) ? -90 : 90;
+    try { localStorage.setItem(Store.keys.tvDir, '' + this.rotateDeg); } catch (e) {}
+    this.closeMenus();
+    this.applyRotationLayout();
   },
 
-  closeMenus() {
-    this.els.statusMenu.classList.remove('open');
-    this.els.placeMenu.classList.remove('open');
+  initEvents: function() {
+    var self = this;
+    var statusMenu = document.getElementById('statusMenu');
+    var placeMenu = document.getElementById('placeMenu');
+    var statusInput = document.getElementById('statusCustomInput');
+
+    document.getElementById('statusCustomApplyBtn').onclick = function() {
+      self.setStatus(self.activeStatusTarget, statusInput.value);
+    };
+    statusInput.onkeydown = function(e) {
+      e = e || window.event;
+      var code = e.keyCode || e.which;
+      if (code === 13) {
+        if (e.preventDefault) e.preventDefault();
+        self.setStatus(self.activeStatusTarget, statusInput.value);
+      } else if (code === 27) {
+        self.closeMenus();
+      }
+    };
+    document.getElementById('statusClearBtn').onclick = function() {
+      self.setStatus(self.activeStatusTarget, '');
+    };
+    document.getElementById('placeClearBtn').onclick = function() {
+      if (!self.activePlaceTarget) return;
+      delete Store.getActivePl()[self.activePlaceTarget.name];
+      Store.save();
+      self.closeMenus();
+      self.render();
+    };
+
+    document.onclick = function(e) {
+      e = e || window.event;
+      var target = e.target || e.srcElement;
+      if (statusMenu.className.indexOf('open') !== -1 && !statusMenu.contains(target)) {
+        self.closeMenus();
+      }
+      if (placeMenu.className.indexOf('open') !== -1 && !placeMenu.contains(target)) {
+        self.closeMenus();
+      }
+    };
+
+    window.onresize = function() {
+      self.applyRotationLayout();
+    };
+  },
+
+  closeMenus: function() {
+    document.getElementById('statusMenu').className = 'popup-menu';
+    document.getElementById('placeMenu').className = 'popup-menu';
     this.activeStatusTarget = null;
     this.activePlaceTarget = null;
   },
 
-  positionMenu(menu, clientX, clientY, w, h) {
-    const isRotated = document.body.classList.contains('tv-portrait');
-    if (isRotated) {
-      // 시계방향 90도 회전(rotate(90deg), left: 100vw) 기준 좌표 변환
-      const rotW = window.innerHeight;
-      const rotH = window.innerWidth;
-      const rx = clientY;
-      const ry = window.innerWidth - clientX;
-      menu.style.left = `${Math.max(12, Math.min(rx, rotW - w - 12))}px`;
-      menu.style.top = `${Math.max(12, Math.min(ry, rotH - h - 12))}px`;
-    } else {
-      menu.style.left = `${Math.max(12, Math.min(clientX, window.innerWidth - w - 12))}px`;
-      menu.style.top = `${Math.max(12, Math.min(clientY, window.innerHeight - h - 12))}px`;
+  positionMenu: function(menu, clientX, clientY, w, h) {
+    var winW = window.innerWidth || document.documentElement.clientWidth;
+    var winH = window.innerHeight || document.documentElement.clientHeight;
+    var x = clientX;
+    var y = clientY;
+    var boxW = winW;
+    var boxH = winH;
+
+    if (this.isTvMode) {
+      boxW = winH;
+      boxH = winW;
+      if (this.rotateDeg === 90) {
+        x = clientY;
+        y = winW - clientX;
+      } else {
+        x = winH - clientY;
+        y = clientX;
+      }
     }
+
+    var finalX = Math.max(12, Math.min(x, boxW - w - 12));
+    var finalY = Math.max(12, Math.min(y, boxH - h - 12));
+    menu.style.left = finalX + 'px';
+    menu.style.top = finalY + 'px';
   },
 
-  getNormalizedPlaces(name, placeType) {
+  getNormalizedPlaces: function(name, placeType) {
     if (!placeType) return [];
-    const raw = Store.getActivePl()[name];
-    const list = Array.isArray(raw) ? raw : (raw ? [raw] : []);
-    const valid = CONFIG.places[placeType] || [];
-    const filtered = list.filter(item => valid.includes(item));
-    return placeType === 'env'
-      ? [...filtered].sort((a, b) => valid.indexOf(a) - valid.indexOf(b))
-      : filtered;
+    var raw = Store.getActivePl()[name];
+    var list = (raw instanceof Array) ? raw : (raw ? [raw] : []);
+    var valid = CONFIG.places[placeType] || [];
+    var filtered = [];
+
+    for (var i = 0; i < list.length; i++) {
+      if (valid.indexOf(list[i]) !== -1) {
+        filtered.push(list[i]);
+      }
+    }
+    if (placeType === 'env') {
+      filtered.sort(function(a, b) {
+        return valid.indexOf(a) - valid.indexOf(b);
+      });
+    }
+    return filtered;
   },
 
-  setStatus(name, rawVal) {
+  setStatus: function(name, rawVal) {
     if (!name) return;
-    const att = Store.getActiveAtt();
-    const pl = Store.getActivePl();
-    const val = typeof rawVal === 'string' ? rawVal.trim() : '';
+    var att = Store.getActiveAtt();
+    var pl = Store.getActivePl();
+    var val = (typeof rawVal === 'string') ? rawVal.replace(/^\s+|\s+$/g, '') : '';
 
     if (val) att[name] = val;
     else delete att[name];
@@ -526,211 +843,271 @@ const UI = {
     this.render();
   },
 
-  openStatusMenu(e, name, curStatus) {
-    e.preventDefault();
-    e.stopPropagation();
+  openStatusMenu: function(e, name, curStatus) {
+    var self = this;
+    if (e.preventDefault) e.preventDefault();
+    if (e.stopPropagation) e.stopPropagation();
+
     this.closeMenus();
     this.activeStatusTarget = name;
 
-    this.els.statusOptions.innerHTML = '';
-    CONFIG.statuses.forEach(st => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = curStatus === st ? 'option-btn active' : 'option-btn';
-      btn.textContent = st;
-      btn.addEventListener('click', () => this.setStatus(name, st));
-      this.els.statusOptions.append(btn);
-    });
+    var optWrap = document.getElementById('statusOptions');
+    optWrap.innerHTML = '';
 
-    this.els.statusInput.value = (curStatus && curStatus !== '미지정' && !CONFIG.statuses.includes(curStatus)) ? curStatus : '';
-    this.els.statusMenu.classList.add('open');
-    this.positionMenu(this.els.statusMenu, e.clientX, e.clientY, 240, 265);
+    for (var i = 0; i < CONFIG.statuses.length; i++) {
+      (function(st) {
+        var cell = document.createElement('div');
+        cell.className = 'option-wrap';
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = (curStatus === st) ? 'option-btn active' : 'option-btn';
+        btn.innerHTML = st;
+        btn.onclick = function() { self.setStatus(name, st); };
+        cell.appendChild(btn);
+        optWrap.appendChild(cell);
+      })(CONFIG.statuses[i]);
+    }
+
+    var input = document.getElementById('statusCustomInput');
+    var isCustom = (curStatus && curStatus !== '미지정' && CONFIG.statuses.indexOf(curStatus) === -1);
+    input.value = isCustom ? curStatus : '';
+
+    var menu = document.getElementById('statusMenu');
+    menu.className = 'popup-menu open';
+    this.positionMenu(menu, e.clientX || 40, e.clientY || 40, 240, 265);
   },
 
-  renderPlaceOptions() {
+  renderPlaceOptions: function() {
+    var self = this;
     if (!this.activePlaceTarget) return;
-    const { name, placeType } = this.activePlaceTarget;
-    const pl = Store.getActivePl();
-    const currentList = this.getNormalizedPlaces(name, placeType);
-    const options = CONFIG.places[placeType] || [];
+    var name = this.activePlaceTarget.name;
+    var placeType = this.activePlaceTarget.placeType;
+    var pl = Store.getActivePl();
+    var currentList = this.getNormalizedPlaces(name, placeType);
+    var options = CONFIG.places[placeType] || [];
 
-    this.els.placeOptions.className = placeType === 'interp' ? 'popup-options single-col' : 'popup-options';
-    this.els.placeOptions.innerHTML = '';
+    var optWrap = document.getElementById('placeOptions');
+    optWrap.className = (placeType === 'interp') ? 'popup-options single-col' : 'popup-options';
+    optWrap.innerHTML = '';
 
-    options.forEach(opt => {
-      const isSelected = currentList.includes(opt);
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = isSelected ? 'option-btn active' : 'option-btn';
-      btn.textContent = opt;
+    for (var i = 0; i < options.length; i++) {
+      (function(opt) {
+        var isSelected = (currentList.indexOf(opt) !== -1);
+        var cell = document.createElement('div');
+        cell.className = 'option-wrap';
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = isSelected ? 'option-btn active' : 'option-btn';
+        btn.innerHTML = opt;
 
-      btn.addEventListener('click', () => {
-        if (placeType === 'interp') {
-          pl[name] = isSelected ? [] : [opt];
-          Store.save();
-          this.closeMenus();
-          this.render();
-        } else {
-          const nextRaw = isSelected ? currentList.filter(v => v !== opt) : [...currentList, opt];
-          const next = nextRaw.sort((a, b) => options.indexOf(a) - options.indexOf(b));
-          if (next.length) pl[name] = next;
-          else delete pl[name];
-          Store.save();
-          this.renderPlaceOptions();
-          this.render();
-        }
-      });
-      this.els.placeOptions.append(btn);
-    });
+        btn.onclick = function() {
+          if (placeType === 'interp') {
+            pl[name] = isSelected ? [] : [opt];
+            Store.save();
+            self.closeMenus();
+            self.render();
+          } else {
+            var next = [];
+            for (var j = 0; j < currentList.length; j++) {
+              if (currentList[j] !== opt) next.push(currentList[j]);
+            }
+            if (!isSelected) next.push(opt);
+            next.sort(function(a, b) {
+              return options.indexOf(a) - options.indexOf(b);
+            });
+            if (next.length > 0) pl[name] = next;
+            else delete pl[name];
+            Store.save();
+            self.renderPlaceOptions();
+            self.render();
+          }
+        };
+        cell.appendChild(btn);
+        optWrap.appendChild(cell);
+      })(options[i]);
+    }
   },
 
-  openPlaceMenu(e, name, placeType) {
-    e.preventDefault();
-    e.stopPropagation();
+  openPlaceMenu: function(e, name, placeType) {
+    if (e.preventDefault) e.preventDefault();
+    if (e.stopPropagation) e.stopPropagation();
     if (!placeType || Store.getActiveAtt()[name] !== '순찰') return;
 
     this.closeMenus();
-    this.activePlaceTarget = { name, placeType };
-    this.els.placeTitle.textContent = placeType === 'env' ? '순찰 구역 선택' : '근무 장소 선택';
+    this.activePlaceTarget = { name: name, placeType: placeType };
+    document.getElementById('placeMenuTitle').innerHTML = (placeType === 'env') ? '순찰 구역 선택' : '근무 장소 선택';
     this.renderPlaceOptions();
 
-    this.els.placeMenu.classList.add('open');
-    this.positionMenu(this.els.placeMenu, e.clientX, e.clientY, 240, placeType === 'env' ? 230 : 175);
+    var menu = document.getElementById('placeMenu');
+    menu.className = 'popup-menu open';
+    this.positionMenu(menu, e.clientX || 40, e.clientY || 40, 240, placeType === 'env' ? 230 : 175);
   },
 
-  render() {
-    const att = Store.getActiveAtt();
-    const allNames = CONFIG.groups.flatMap(g => g.names);
-    const presentCount = allNames.filter(n => att[n] === '순찰').length;
+  render: function() {
+    var self = this;
+    var att = Store.getActiveAtt();
+    var totalCount = 0;
+    var presentCount = 0;
+
+    for (var gIdx = 0; gIdx < CONFIG.groups.length; gIdx++) {
+      var names = CONFIG.groups[gIdx].names;
+      for (var nIdx = 0; nIdx < names.length; nIdx++) {
+        totalCount++;
+        if (att[names[nIdx]] === '순찰') presentCount++;
+      }
+    }
 
     // 1. 상단 출근/미출근 집계
-    this.els.stats.innerHTML = '';
-    [
-      { key: 'present', label: '출근', count: presentCount },
-      { key: 'absent', label: '미출근', count: allNames.length - presentCount }
-    ].forEach(item => {
-      const box = document.createElement('div');
-      box.className = 'stat';
-      box.dataset.group = item.key;
-      box.innerHTML = `<strong>${item.count}</strong><span>${item.label}</span>`;
-      this.els.stats.append(box);
-    });
+    var statsEl = document.getElementById('stats');
+    statsEl.innerHTML =
+      '<div class="stats-row">' +
+        '<div class="stat-col"><div class="stat present"><strong>' + presentCount + '</strong><span>출근</span></div></div>' +
+        '<div class="stat-col"><div class="stat absent"><strong>' + (totalCount - presentCount) + '</strong><span>미출근</span></div></div>' +
+      '</div>';
 
-    // 2. 직렬별 직원 카드
-    this.els.groups.innerHTML = '';
-    CONFIG.groups.forEach(g => {
-      const section = document.createElement('section');
-      section.className = 'group';
+    // 2. 직렬별 그룹 및 카드
+    var groupsEl = document.getElementById('groups');
+    groupsEl.innerHTML = '';
 
-      const inCount = g.names.filter(n => att[n] === '순찰').length;
-      section.innerHTML = `
-        <div class="group-head">
-          <h2>${g.name}</h2>
-          <div class="group-count">${inCount} / ${g.names.length}명 출근</div>
-        </div>
-      `;
+    for (var i = 0; i < CONFIG.groups.length; i++) {
+      (function(g) {
+        var inCount = 0;
+        for (var k = 0; k < g.names.length; k++) {
+          if (att[g.names[k]] === '순찰') inCount++;
+        }
 
-      const grid = document.createElement('div');
-      grid.className = 'grid';
+        var section = document.createElement('section');
+        section.className = 'group';
+        section.innerHTML =
+          '<div class="group-head">' +
+            '<div class="group-head-title"><h2>' + g.name + '</h2></div>' +
+            '<div class="group-head-count"><span class="group-count">' + inCount + ' / ' + g.names.length + '명 출근</span></div>' +
+          '</div>';
 
-      g.names.forEach(name => {
-        const status = (typeof att[name] === 'string' ? att[name].trim() : '') || '미지정';
-        const places = status === '순찰' ? this.getNormalizedPlaces(name, g.placeType) : [];
+        var list = document.createElement('div');
+        list.className = 'card-list';
 
-        const card = document.createElement('div');
-        card.className = 'person';
-        card.dataset.status = status;
-        card.setAttribute('role', 'button');
-        card.setAttribute('tabindex', '0');
+        for (var j = 0; j < g.names.length; j++) {
+          (function(name) {
+            var rawSt = (typeof att[name] === 'string') ? att[name].replace(/^\s+|\s+$/g, '') : '';
+            var status = rawSt || '미지정';
+            var places = (status === '순찰') ? self.getNormalizedPlaces(name, g.placeType) : [];
 
-        const placeHtml = (g.placeType && places.length)
-          ? `<span class="place-tag">${places.join(', ')}</span>` : '';
+            var stClass = 'st-off';
+            if (status === '순찰') stClass = 'st-patrol';
+            else if (status === '미지정') stClass = 'st-none';
 
-        card.innerHTML = `
-          <div class="name">${name}</div>
-          <div class="meta-row"><span class="status-text">${status}</span>${placeHtml}</div>
-        `;
+            var placeHtml = (g.placeType && places.length > 0)
+              ? '<span class="place-tag">' + places.join(', ') + '</span>' : '';
 
-        card.addEventListener('click', e => this.openStatusMenu(e, name, status));
-        card.addEventListener('contextmenu', e => {
-          if (g.placeType) this.openPlaceMenu(e, name, g.placeType);
-          else e.preventDefault();
-        });
-        card.addEventListener('keydown', e => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            const r = card.getBoundingClientRect();
-            this.openStatusMenu({ preventDefault(){}, stopPropagation(){}, clientX: r.left + 20, clientY: r.bottom }, name, status);
-          }
-        });
+            var cell = document.createElement('div');
+            cell.className = 'card-cell';
 
-        grid.append(card);
-      });
+            var card = document.createElement('div');
+            card.className = 'person ' + stClass;
+            card.innerHTML =
+              '<div class="name">' + name + '</div>' +
+              '<div class="meta-row"><span class="status-text">' + status + '</span>' + placeHtml + '</div>';
 
-      section.append(grid);
-      this.els.groups.append(section);
-    });
+            card.onclick = function(e) {
+              self.openStatusMenu(e || window.event, name, status);
+            };
+            card.oncontextmenu = function(e) {
+              e = e || window.event;
+              if (g.placeType) self.openPlaceMenu(e, name, g.placeType);
+              else if (e.preventDefault) e.preventDefault();
+              return false;
+            };
+
+            cell.appendChild(card);
+            list.appendChild(cell);
+          })(g.names[j]);
+        }
+
+        section.appendChild(list);
+        groupsEl.appendChild(section);
+      })(CONFIG.groups[i]);
+    }
 
     // 3. 하단 컨트롤 버튼
-    this.els.controls.innerHTML = '';
-    const isTm = Store.state.isTomorrow;
+    var controlsEl = document.getElementById('controls');
+    controlsEl.innerHTML = '';
+    var isTm = Store.state.isTomorrow;
 
-    const resetBtn = document.createElement('button');
+    var resetBtn = document.createElement('button');
     resetBtn.className = 'danger';
     resetBtn.type = 'button';
-    resetBtn.textContent = isTm ? '내일 상태 초기화' : '오늘 상태 초기화';
-    resetBtn.addEventListener('click', () => {
-      const msg = isTm ? '내일 미리선택한 모든 직원 상태를 초기화할까요?' : '오늘 모든 직원의 근무 상태를 초기화할까요?';
+    resetBtn.innerHTML = isTm ? '내일 상태 초기화' : '오늘 상태 초기화';
+    resetBtn.onclick = function() {
+      var msg = isTm ? '내일 미리선택한 모든 직원 상태를 초기화할까요?' : '오늘 모든 직원의 근무 상태를 초기화할까요?';
       if (confirm(msg)) {
         if (isTm) { Store.state.tmAtt = {}; Store.state.tmPl = {}; }
         else { Store.state.todayAtt = {}; Store.state.todayPl = {}; }
         Store.save();
-        this.render();
+        self.render();
       }
-    });
+    };
 
-    const modeBtn = document.createElement('button');
+    var modeBtn = document.createElement('button');
     modeBtn.className = 'secondary';
     modeBtn.type = 'button';
-    modeBtn.textContent = isTm ? '오늘 현황표로 돌아가기' : '내일 근무현황 미리선택';
-    modeBtn.addEventListener('click', () => {
-      this.closeMenus();
+    modeBtn.innerHTML = isTm ? '오늘 현황표로 돌아가기' : '내일 근무현황 미리선택';
+    modeBtn.onclick = function() {
+      self.closeMenus();
       Store.state.isTomorrow = !isTm;
-      this.tick();
-      this.render();
-    });
+      self.tick();
+      self.render();
+    };
 
-    const rotateBtn = document.createElement('button');
-    rotateBtn.className = 'ghost';
-    rotateBtn.type = 'button';
-    rotateBtn.textContent = document.body.classList.contains('tv-portrait') ? 'PC 일반화면 보기' : 'TV 세로회전 보기';
-    rotateBtn.addEventListener('click', () => this.toggleOrientation());
+    var tvBtn = document.createElement('button');
+    tvBtn.className = 'ghost';
+    tvBtn.type = 'button';
+    tvBtn.innerHTML = self.isTvMode ? 'PC 일반화면 보기' : 'TV 세로회전 보기';
+    tvBtn.onclick = function() {
+      self.toggleTvMode();
+    };
 
-    this.els.controls.append(resetBtn, modeBtn, rotateBtn);
+    controlsEl.appendChild(resetBtn);
+    controlsEl.appendChild(modeBtn);
+    controlsEl.appendChild(tvBtn);
+
+    if (this.isTvMode) {
+      var dirBtn = document.createElement('button');
+      dirBtn.className = 'ghost';
+      dirBtn.type = 'button';
+      dirBtn.innerHTML = '회전방향 반전 (' + this.rotateDeg + '°)';
+      dirBtn.onclick = function() {
+        self.flipRotateDirection();
+      };
+      controlsEl.appendChild(dirBtn);
+    }
   },
 
-  tick() {
+  tick: function() {
     if (Store.checkRollover()) {
       this.closeMenus();
       this.render();
     }
-    const d = new Date();
+    var d = new Date();
     if (Store.state.isTomorrow) d.setDate(d.getDate() + 1);
-    const dateStr = `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일(${CONFIG.weekDays[d.getDay()]})`;
-    this.els.title.textContent = `${dateStr} 우이분소 근무 현황`;
-    this.els.time.textContent = new Date().toLocaleTimeString('ko-KR', { hour12: false });
+    var dateStr = d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일(' + CONFIG.weekDays[d.getDay()] + ')';
+    document.getElementById('title').innerHTML = dateStr + ' 우이분소 근무 현황';
+
+    var now = new Date();
+    document.getElementById('time').innerHTML =
+      Store.pad2(now.getHours()) + ':' + Store.pad2(now.getMinutes()) + ':' + Store.pad2(now.getSeconds());
   }
 };
 
 /* =========================================================
-   5. 앱 실행
+   5. 실행
    ========================================================= */
 Store.load();
 UI.initOrientation();
 UI.initEvents();
 UI.tick();
 UI.render();
-setInterval(() => UI.tick(), 1000);
+setInterval(function() { UI.tick(); }, 1000);
 Sync.start();
 </script>
 </body>
