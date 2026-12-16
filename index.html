@@ -276,11 +276,6 @@ button.ghost {
   color: #49780e;
   border: 1px solid #a9ca7a;
 }
-button.danger {
-  background-color: #f6ebe6;
-  color: #8f3524;
-  border: 1px solid #e4c7bc;
-}
 
 /* 엑셀 업로드 미리보기 모달 (TV 회전 상태에서도 정방향 유지) */
 .modal-backdrop {
@@ -554,6 +549,22 @@ var Store = {
     return CONFIG.defaultGroups;
   },
 
+  ensureScheduleEntry: function(dateKey) {
+    if (!this.state.scheduleByDate || typeof this.state.scheduleByDate !== 'object') {
+      this.state.scheduleByDate = {};
+    }
+    if (!this.state.scheduleByDate[dateKey]) {
+      this.state.scheduleByDate[dateKey] = { att: {}, pl: {} };
+    }
+    if (!this.state.scheduleByDate[dateKey].att) {
+      this.state.scheduleByDate[dateKey].att = {};
+    }
+    if (!this.state.scheduleByDate[dateKey].pl) {
+      this.state.scheduleByDate[dateKey].pl = {};
+    }
+    return this.state.scheduleByDate[dateKey];
+  },
+
   load: function() {
     this.state.todayAtt = this.safeParse(this.keys.todayAtt, {});
     this.state.todayPl = this.safeParse(this.keys.todayPl, {});
@@ -612,11 +623,19 @@ var Store = {
     return false;
   },
 
-  getActiveAtt: function() {
+  getActiveAtt: function(offsetDays) {
+    var off = (offsetDays !== undefined) ? offsetDays : (UI ? UI.previewOffset : 0);
+    if (off && off !== 0) {
+      return this.ensureScheduleEntry(this.getDateKey(off)).att;
+    }
     return this.state.todayAtt;
   },
 
-  getActivePl: function() {
+  getActivePl: function(offsetDays) {
+    var off = (offsetDays !== undefined) ? offsetDays : (UI ? UI.previewOffset : 0);
+    if (off && off !== 0) {
+      return this.ensureScheduleEntry(this.getDateKey(off)).pl;
+    }
     return this.state.todayPl;
   }
 };
@@ -1182,6 +1201,7 @@ var UI = {
   activePlaceTarget: null,
   isTvMode: false,
   rotateDeg: 90,
+  previewOffset: 0,
 
   getQueryParam: function(key) {
     var search = window.location.search.replace(/^\?/, '');
@@ -1271,6 +1291,13 @@ var UI = {
     this.render();
   },
 
+  toggleTomorrowPreview: function() {
+    this.previewOffset = (this.previewOffset === 1) ? 0 : 1;
+    this.closeMenus();
+    this.tick();
+    this.render();
+  },
+
   initEvents: function() {
     var self = this;
     var statusMenu = document.getElementById('statusMenu');
@@ -1296,7 +1323,7 @@ var UI = {
     };
     document.getElementById('placeClearBtn').onclick = function() {
       if (!self.activePlaceTarget) return;
-      delete Store.getActivePl()[self.activePlaceTarget.name];
+      delete Store.getActivePl(self.previewOffset)[self.activePlaceTarget.name];
       Store.save();
       self.closeMenus();
       self.render();
@@ -1380,7 +1407,7 @@ var UI = {
 
   getNormalizedPlaces: function(name, placeType) {
     if (!placeType) return [];
-    var raw = Store.getActivePl()[name];
+    var raw = Store.getActivePl(this.previewOffset)[name];
     var list = (raw instanceof Array) ? raw : (raw ? [raw] : []);
     var valid = CONFIG.places[placeType] || [];
     var filtered = [];
@@ -1400,8 +1427,8 @@ var UI = {
 
   setStatus: function(name, rawVal) {
     if (!name) return;
-    var att = Store.getActiveAtt();
-    var pl = Store.getActivePl();
+    var att = Store.getActiveAtt(this.previewOffset);
+    var pl = Store.getActivePl(this.previewOffset);
     var val = (typeof rawVal === 'string') ? rawVal.replace(/^\s+|\s+$/g, '') : '';
 
     if (val) att[name] = val;
@@ -1453,7 +1480,7 @@ var UI = {
     if (!this.activePlaceTarget) return;
     var name = this.activePlaceTarget.name;
     var placeType = this.activePlaceTarget.placeType;
-    var pl = Store.getActivePl();
+    var pl = Store.getActivePl(this.previewOffset);
     var currentList = this.getNormalizedPlaces(name, placeType);
     var options = CONFIG.places[placeType] || [];
 
@@ -1495,7 +1522,7 @@ var UI = {
   openPlaceMenu: function(e, name, placeType) {
     if (e.preventDefault) e.preventDefault();
     if (e.stopPropagation) e.stopPropagation();
-    if (!placeType || Store.getActiveAtt()[name] !== '순찰') return;
+    if (!placeType || Store.getActiveAtt(this.previewOffset)[name] !== '순찰') return;
 
     this.closeMenus();
     this.activePlaceTarget = { name: name, placeType: placeType };
@@ -1509,7 +1536,7 @@ var UI = {
 
   render: function() {
     var self = this;
-    var att = Store.getActiveAtt();
+    var att = Store.getActiveAtt(this.previewOffset);
     var groups = Store.getGroups();
     var totalCount = 0;
     var presentCount = 0;
@@ -1598,17 +1625,12 @@ var UI = {
     var controlsEl = document.getElementById('controls');
     controlsEl.innerHTML = '';
 
-    var resetBtn = document.createElement('button');
-    resetBtn.className = 'danger';
-    resetBtn.type = 'button';
-    resetBtn.innerHTML = '오늘 상태 초기화';
-    resetBtn.onclick = function() {
-      if (confirm('오늘 모든 직원의 근무 상태를 초기화할까요?')) {
-        Store.state.todayAtt = {};
-        Store.state.todayPl = {};
-        Store.save();
-        self.render();
-      }
+    var previewBtn = document.createElement('button');
+    previewBtn.className = (self.previewOffset === 1) ? 'secondary' : 'ghost';
+    previewBtn.type = 'button';
+    previewBtn.innerHTML = (self.previewOffset === 1) ? '오늘 근무현황 보기' : '내일 근무현황 미리보기';
+    previewBtn.onclick = function() {
+      self.toggleTomorrowPreview();
     };
 
     var tvBtn = document.createElement('button');
@@ -1635,7 +1657,7 @@ var UI = {
       ExcelManager.exportWorkbook();
     };
 
-    controlsEl.appendChild(resetBtn);
+    controlsEl.appendChild(previewBtn);
     controlsEl.appendChild(tvBtn);
     controlsEl.appendChild(uploadBtn);
     controlsEl.appendChild(downloadBtn);
@@ -1649,12 +1671,13 @@ var UI = {
       this.render();
     }
     var d = new Date();
+    d.setDate(d.getDate() + this.previewOffset);
     var dateStr = d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일(' + CONFIG.weekDays[d.getDay()] + ')';
     document.getElementById('title').innerHTML = dateStr + ' 우이분소 근무 현황';
 
     var now = new Date();
-    document.getElementById('time').innerHTML =
-      Store.pad2(now.getHours()) + ':' + Store.pad2(now.getMinutes()) + ':' + Store.pad2(now.getSeconds());
+    var timeText = Store.pad2(now.getHours()) + ':' + Store.pad2(now.getMinutes()) + ':' + Store.pad2(now.getSeconds());
+    document.getElementById('time').innerHTML = timeText;
   }
 };
 
