@@ -497,7 +497,7 @@ var CONFIG = {
 };
 
 /* =========================================================
-   2. 로컬 저장소 및 날짜 롤오버
+   2. 로컬 저장소 및 엑셀 날짜 비교/롤오버
    ========================================================= */
 var Store = {
   keys: {
@@ -505,6 +505,7 @@ var Store = {
     todayAtt: 'office-attendance-status-v4',
     todayPl: 'office-attendance-places-v2',
     scheduleByDate: 'office-schedule-by-date-v1',
+    scheduleMeta: 'office-schedule-meta-v1',
     rosterGroups: 'office-roster-groups-v1',
     tvMode: 'office-tv-portrait-mode-v2'
   },
@@ -512,6 +513,7 @@ var Store = {
     todayAtt: {},
     todayPl: {},
     scheduleByDate: {},
+    scheduleMeta: null,
     groups: null
   },
 
@@ -542,6 +544,14 @@ var Store = {
     }
   },
 
+  isEmptyObj: function(obj) {
+    if (!obj || typeof obj !== 'object') return true;
+    for (var k in obj) {
+      if (obj.hasOwnProperty(k)) return false;
+    }
+    return true;
+  },
+
   getGroups: function() {
     if (this.state.groups && this.state.groups instanceof Array && this.state.groups.length > 0) {
       return this.state.groups;
@@ -565,28 +575,8 @@ var Store = {
     return this.state.scheduleByDate[dateKey];
   },
 
-  load: function() {
-    this.state.todayAtt = this.safeParse(this.keys.todayAtt, {});
-    this.state.todayPl = this.safeParse(this.keys.todayPl, {});
-    this.state.scheduleByDate = this.safeParse(this.keys.scheduleByDate, {});
-    var savedGroups = this.safeParse(this.keys.rosterGroups, null);
-    this.state.groups = (savedGroups && savedGroups instanceof Array && savedGroups.length > 0)
-      ? savedGroups
-      : this.cloneObj(CONFIG.defaultGroups);
-    this.checkRollover(false);
-  },
-
-  save: function(shouldSync) {
-    try {
-      localStorage.setItem(this.keys.date, this.getDateKey(0));
-      localStorage.setItem(this.keys.todayAtt, JSON.stringify(this.state.todayAtt));
-      localStorage.setItem(this.keys.todayPl, JSON.stringify(this.state.todayPl));
-      localStorage.setItem(this.keys.scheduleByDate, JSON.stringify(this.state.scheduleByDate));
-      localStorage.setItem(this.keys.rosterGroups, JSON.stringify(this.getGroups()));
-    } catch (e) {}
-    if (shouldSync !== false) {
-      Sync.push();
-    }
+  hasExcelDate: function(dateKey) {
+    return !!(this.state.scheduleByDate && this.state.scheduleByDate[dateKey]);
   },
 
   applyScheduleEntryToTarget: function(dateKey, attObj, plObj) {
@@ -604,6 +594,52 @@ var Store = {
     return true;
   },
 
+  syncTodayWithExcelDate: function(forceOverwrite) {
+    var todayKey = this.getDateKey(0);
+    if (!this.hasExcelDate(todayKey)) return false;
+    if (forceOverwrite || this.isEmptyObj(this.state.todayAtt)) {
+      this.state.todayAtt = {};
+      this.state.todayPl = {};
+      this.applyScheduleEntryToTarget(todayKey, this.state.todayAtt, this.state.todayPl);
+      return true;
+    }
+    return false;
+  },
+
+  load: function() {
+    this.state.todayAtt = this.safeParse(this.keys.todayAtt, {});
+    this.state.todayPl = this.safeParse(this.keys.todayPl, {});
+    this.state.scheduleByDate = this.safeParse(this.keys.scheduleByDate, {});
+    this.state.scheduleMeta = this.safeParse(this.keys.scheduleMeta, null);
+    var savedGroups = this.safeParse(this.keys.rosterGroups, null);
+    this.state.groups = (savedGroups && savedGroups instanceof Array && savedGroups.length > 0)
+      ? savedGroups
+      : this.cloneObj(CONFIG.defaultGroups);
+    this.checkRollover(false);
+    this.syncTodayWithExcelDate(false);
+  },
+
+  save: function(shouldSync) {
+    var todayKey = this.getDateKey(0);
+    if (this.hasExcelDate(todayKey)) {
+      this.state.scheduleByDate[todayKey] = {
+        att: this.cloneObj(this.state.todayAtt),
+        pl: this.cloneObj(this.state.todayPl)
+      };
+    }
+    try {
+      localStorage.setItem(this.keys.date, todayKey);
+      localStorage.setItem(this.keys.todayAtt, JSON.stringify(this.state.todayAtt));
+      localStorage.setItem(this.keys.todayPl, JSON.stringify(this.state.todayPl));
+      localStorage.setItem(this.keys.scheduleByDate, JSON.stringify(this.state.scheduleByDate));
+      localStorage.setItem(this.keys.scheduleMeta, JSON.stringify(this.state.scheduleMeta || null));
+      localStorage.setItem(this.keys.rosterGroups, JSON.stringify(this.getGroups()));
+    } catch (e) {}
+    if (shouldSync !== false) {
+      Sync.push();
+    }
+  },
+
   checkRollover: function(shouldSync) {
     var currentKey = this.getDateKey(0);
     var savedKey = null;
@@ -611,9 +647,13 @@ var Store = {
 
     if (!savedKey) {
       try { localStorage.setItem(this.keys.date, currentKey); } catch (e) {}
+      this.syncTodayWithExcelDate(false);
       return false;
     }
     if (savedKey !== currentKey) {
+      if (typeof UI !== 'undefined') {
+        UI.previewOffset = 0;
+      }
       this.state.todayAtt = {};
       this.state.todayPl = {};
       this.applyScheduleEntryToTarget(currentKey, this.state.todayAtt, this.state.todayPl);
@@ -659,6 +699,7 @@ var Sync = {
       todayAttendance: data.todayAttendance || {},
       todayPlaces: data.todayPlaces || {},
       scheduleByDate: data.scheduleByDate || {},
+      scheduleMeta: data.scheduleMeta || null,
       groups: data.groups || Store.getGroups()
     });
   },
@@ -672,6 +713,7 @@ var Sync = {
       todayAttendance: Store.state.todayAtt,
       todayPlaces: Store.state.todayPl,
       scheduleByDate: Store.state.scheduleByDate,
+      scheduleMeta: Store.state.scheduleMeta || null,
       groups: Store.getGroups(),
       updatedAt: new Date().getTime()
     };
@@ -693,21 +735,31 @@ var Sync = {
     var snap = this.getSnapshot(data);
     if (snap === this.lastSnapshot) return;
 
+    var prevSavedDate = null;
+    try { prevSavedDate = localStorage.getItem(Store.keys.date); } catch (e) {}
+    var todayKey = Store.getDateKey(0);
+
     this.lastSnapshot = snap;
     this.isApplying = true;
 
     Store.state.todayAtt = data.todayAttendance || {};
     Store.state.todayPl = data.todayPlaces || {};
     Store.state.scheduleByDate = data.scheduleByDate || {};
+    Store.state.scheduleMeta = data.scheduleMeta || null;
     if (data.groups && data.groups instanceof Array && data.groups.length > 0) {
       Store.state.groups = data.groups;
     }
 
+    if (prevSavedDate && prevSavedDate !== todayKey) {
+      UI.previewOffset = 0;
+    }
+
     try {
-      localStorage.setItem(Store.keys.date, data.dateKey || Store.getDateKey(0));
+      localStorage.setItem(Store.keys.date, data.dateKey || todayKey);
     } catch (e) {}
     Store.save(false);
     Store.checkRollover(false);
+    Store.syncTodayWithExcelDate(false);
 
     UI.closeMenus();
     UI.render();
@@ -1045,13 +1097,16 @@ var ExcelManager = {
       return;
     }
 
+    var todayKey = Store.getDateKey(0);
+    var hasTodayInExcel = parsed.dates.indexOf(todayKey) !== -1;
+
     confirmBtn.style.display = 'inline-block';
     titleEl.innerHTML = '엑셀 근무표 반영 미리보기 (' + parsed.sheetName + ')';
     sumEl.innerHTML =
       '<strong>인식 기간:</strong> ' + parsed.startDate + ' ~ ' + parsed.endDate + ' (' + parsed.dates.length + '일)<br>' +
+      '<strong>오늘 날짜 대조:</strong> ' + todayKey + (hasTodayInExcel ? ' (일치 - 오늘 현황 반영)' : ' (미포함 - 기간만 저장)') + '<br>' +
       '<strong>인식 인원:</strong> ' + parsed.staffCount + '명 (직렬 ' + parsed.groups.length + '개, B7~\'끝\' 기준)<br>' +
-      '<strong>적용 규칙:</strong> 빈칸=순찰, ●=휴무, 연/연가=연가, 해설=순찰+해설, 전반·후반 제외<br>' +
-      '<strong>적용 방식:</strong> 기간 전체 저장 + 인원 명단 갱신 + 오늘 일정 포함 시 즉시 반영';
+      '<strong>적용 규칙:</strong> 빈칸=순찰, ●=휴무, 연/연가=연가, 해설=순찰+해설, 전반·후반 제외';
 
     if (parsed.warnings && parsed.warnings.length > 0) {
       warnEl.innerHTML = parsed.warnings.join('<br>');
@@ -1085,16 +1140,25 @@ var ExcelManager = {
       };
     }
 
+    Store.state.scheduleMeta = {
+      sheetName: this.pendingData.sheetName,
+      startDate: this.pendingData.startDate,
+      endDate: this.pendingData.endDate,
+      uploadedAt: new Date().getTime()
+    };
+
     var todayKey = Store.getDateKey(0);
     if (Store.state.scheduleByDate[todayKey]) {
       Store.state.todayAtt = Store.cloneObj(Store.state.scheduleByDate[todayKey].att || {});
       Store.state.todayPl = Store.cloneObj(Store.state.scheduleByDate[todayKey].pl || {});
     }
 
+    UI.previewOffset = 0;
     Store.save(true);
     var rangeText = this.pendingData.startDate + ' ~ ' + this.pendingData.endDate;
     this.closeModal();
     UI.closeMenus();
+    UI.tick();
     UI.render();
     alert('엑셀 근무표(' + rangeText + ', ' + this.pendingData.staffCount + '명)가 반영되었습니다.');
   },
@@ -1108,10 +1172,7 @@ var ExcelManager = {
     var scheduleMap = Store.cloneObj(Store.state.scheduleByDate || {});
     var todayKey = Store.getDateKey(0);
 
-    var hasToday = false;
-    for (var k1 in Store.state.todayAtt) {
-      if (Store.state.todayAtt.hasOwnProperty(k1)) { hasToday = true; break; }
-    }
+    var hasToday = !Store.isEmptyObj(Store.state.todayAtt);
     if (hasToday || scheduleMap[todayKey]) {
       scheduleMap[todayKey] = {
         att: Store.cloneObj(Store.state.todayAtt),
