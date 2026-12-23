@@ -1,479 +1,3 @@
-<!doctype html>
-<html lang="ko">
-<head>
-<meta charset="utf-8">
-<meta http-equiv="X-UA-Compatible" content="IE=edge">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>우이분소 근무 현황</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<style>
-* {
-  box-sizing: border-box;
-  -webkit-box-sizing: border-box;
-}
-html, body {
-  margin: 0;
-  padding: 0;
-  width: 100%;
-  height: 100%;
-  background-color: #684528;
-  color: #1a2812;
-  font-family: "Malgun Gothic", "맑은 고딕", "Noto Sans KR", Dotum, sans-serif;
-}
-body.tv-mode {
-  overflow: hidden;
-}
-
-/* 화면 회전 래퍼 */
-#rotator {
-  width: 100%;
-  min-height: 100%;
-  background-color: #684528;
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
-}
-body.tv-mode #rotator {
-  position: fixed;
-  overflow: hidden;
-  -webkit-transform-origin: center center;
-  transform-origin: center center;
-}
-
-/* 회전 내부 요소 렌더링 누락 방지 */
-body.tv-mode h1,
-body.tv-mode #time,
-body.tv-mode .stat,
-body.tv-mode .group-head,
-body.tv-mode .person,
-body.tv-mode .controls {
-  -webkit-transform: translateZ(0);
-  transform: translateZ(0);
-}
-
-#scaleInner {
-  width: 100%;
-  -webkit-transform-origin: top center;
-  transform-origin: top center;
-}
-
-.wrap {
-  width: 100%;
-  max-width: 1060px;
-  margin: 0 auto;
-  padding: 12px 18px 16px;
-}
-
-/* 상단 헤더 (컴팩트) */
-.header-box {
-  width: 100%;
-  padding: 12px 18px;
-  background-color: #eef9dc;
-  border: 2px solid #b7d68a;
-  border-top: 5px solid #7cb827;
-  border-radius: 10px;
-  margin-bottom: 10px;
-  overflow: hidden;
-}
-h1 {
-  margin: 0 0 2px 0;
-  font-size: 26px;
-  font-weight: 700;
-  color: #1a2812;
-  text-align: center;
-  line-height: 1.25;
-}
-#time {
-  font-size: 14px;
-  font-weight: 700;
-  color: #566c49;
-  text-align: right;
-  line-height: 1.1;
-}
-
-/* 상단 출근/미출근 집계 (컴팩트) */
-.stats-row {
-  width: 100%;
-  overflow: hidden;
-  margin-bottom: 10px;
-}
-.stat-col {
-  float: left;
-  width: 49.2%;
-}
-.stat-col.right {
-  float: right;
-}
-.stat {
-  background-color: #eef9dc;
-  border: 2px solid #b7d68a;
-  border-radius: 9px;
-  padding: 7px 14px;
-}
-.stat.present {
-  border-top: 4px solid #7cb827;
-}
-.stat.present strong {
-  color: #49780e;
-}
-.stat.absent {
-  border-top: 4px solid #8fa86e;
-}
-.stat.absent strong {
-  color: #495d36;
-}
-.stat strong {
-  display: inline-block;
-  font-size: 26px;
-  font-weight: 700;
-  line-height: 1.1;
-  vertical-align: middle;
-  margin-right: 8px;
-}
-.stat span {
-  display: inline-block;
-  font-size: 15px;
-  font-weight: 700;
-  color: #566c49;
-  vertical-align: middle;
-}
-
-/* 직렬 그룹 (컴팩트) */
-.group {
-  margin: 8px 0 10px;
-  clear: both;
-}
-.group-head {
-  width: 100%;
-  margin-bottom: 6px;
-  padding: 5px 12px;
-  background-color: #ebf7d7;
-  border: 2px solid #b7d68a;
-  border-left: 5px solid #7cb827;
-  border-radius: 8px;
-  overflow: hidden;
-}
-.group-head h2 {
-  float: left;
-  margin: 0;
-  font-size: 17px;
-  font-weight: 700;
-  color: #1a2812;
-  line-height: 24px;
-}
-.group-count {
-  float: right;
-  font-size: 13px;
-  font-weight: 700;
-  color: #49780e;
-  background-color: #ffffff;
-  border: 1px solid #b7d68a;
-  padding: 1px 10px;
-  border-radius: 999px;
-  line-height: 20px;
-}
-
-/* 직원 카드 목록 (3열 고정) */
-.card-list {
-  width: 100%;
-  overflow: hidden;
-}
-.card-cell {
-  float: left;
-  width: 32.2%;
-  margin-right: 1.7%;
-  margin-bottom: 7px;
-}
-.card-cell.last-in-row {
-  margin-right: 0;
-}
-.person {
-  min-height: 62px;
-  padding: 8px 11px;
-  background-color: #eef9dc;
-  border: 2px solid #b7d68a;
-  border-radius: 8px;
-  cursor: pointer;
-}
-.person .name {
-  font-size: 19px;
-  font-weight: 700;
-  color: #1a2812;
-  margin-bottom: 2px;
-  line-height: 1.2;
-}
-.person .meta-row {
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.25;
-}
-.person .status-text {
-  display: inline-block;
-}
-.person .place-tag {
-  display: inline-block;
-  margin-left: 4px;
-  color: #2f5908;
-  background-color: #ffffff;
-  border: 1px solid #a6c976;
-  border-radius: 4px;
-  padding: 0 5px;
-  font-size: 12px;
-}
-
-/* 상태별 카드 스타일 */
-.person.st-patrol {
-  border: 2px solid #49780e;
-  background-color: #e1f4c0;
-}
-.person.st-patrol .status-text {
-  color: #49780e;
-}
-.person.st-off {
-  background-color: #cfd8c2;
-  border-color: #a8b794;
-}
-.person.st-off .name {
-  color: #5b694d;
-}
-.person.st-off .status-text {
-  color: #677559;
-}
-.person.st-none {
-  border-style: dashed;
-  border-color: #9ec070;
-  background-color: #f3fbe6;
-}
-.person.st-none .status-text {
-  color: #566c49;
-}
-
-/* 하단 버튼 */
-.controls {
-  clear: both;
-  margin-top: 6px;
-  padding: 7px 10px;
-  background-color: #ebf7d7;
-  border: 2px solid #b7d68a;
-  border-radius: 8px;
-  text-align: center;
-}
-button {
-  border: 0;
-  border-radius: 7px;
-  padding: 6px 11px;
-  margin: 2px;
-  font-size: 12px;
-  font-weight: 700;
-  font-family: inherit;
-  cursor: pointer;
-}
-button.secondary {
-  background-color: #49780e;
-  color: #ffffff;
-}
-button.ghost {
-  background-color: #ffffff;
-  color: #49780e;
-  border: 1px solid #a9ca7a;
-}
-
-/* 엑셀 업로드 미리보기 모달 (TV 회전 상태에서도 정방향 유지) */
-.modal-backdrop {
-  display: none;
-  position: fixed;
-  z-index: 1200;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 100%;
-  background-color: rgba(26, 40, 18, 0.65);
-}
-body.tv-mode .modal-backdrop {
-  position: absolute;
-}
-.modal-backdrop.open {
-  display: block;
-}
-.modal-box {
-  width: 92%;
-  max-width: 540px;
-  margin: 50px auto;
-  background-color: #f7fdec;
-  border: 2px solid #49780e;
-  border-radius: 12px;
-  padding: 16px 18px;
-  color: #1a2812;
-}
-.modal-title {
-  font-size: 18px;
-  font-weight: 700;
-  margin-bottom: 10px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid #b7d68a;
-}
-.modal-summary {
-  font-size: 13px;
-  line-height: 1.55;
-  background-color: #eef9dc;
-  border: 1px solid #b7d68a;
-  border-radius: 8px;
-  padding: 10px 12px;
-  margin-bottom: 12px;
-}
-.modal-warn {
-  font-size: 12px;
-  line-height: 1.45;
-  color: #8f3524;
-  background-color: #fdf3ef;
-  border: 1px solid #e4c7bc;
-  border-radius: 8px;
-  padding: 8px 10px;
-  margin-bottom: 12px;
-  max-height: 110px;
-  overflow-y: auto;
-}
-.modal-actions {
-  text-align: right;
-}
-
-/* 팝업 메뉴 */
-.popup-menu {
-  position: fixed;
-  z-index: 999;
-  width: 240px;
-  padding: 10px;
-  background-color: #f7fdec;
-  border: 2px solid #49780e;
-  border-radius: 12px;
-  display: none;
-}
-.popup-menu.open {
-  display: block;
-}
-.popup-title {
-  font-size: 14px;
-  font-weight: 700;
-  padding: 2px 6px 8px;
-  border-bottom: 1px solid #b7d68a;
-  margin-bottom: 8px;
-}
-.popup-options {
-  overflow: hidden;
-  margin-bottom: 6px;
-}
-.option-wrap {
-  float: left;
-  width: 48%;
-  margin: 1%;
-}
-.popup-options.single-col .option-wrap {
-  width: 98%;
-}
-.option-btn {
-  width: 100%;
-  margin: 0;
-  background-color: #e7f6d0;
-  color: #1a2812;
-  border: 1px solid #a9ca7a;
-  border-radius: 7px;
-  padding: 8px 6px;
-  font-size: 13px;
-}
-.option-btn.active {
-  background-color: #49780e;
-  color: #ffffff;
-  border-color: #49780e;
-}
-.status-custom-row {
-  margin-bottom: 6px;
-}
-.status-custom-input {
-  width: 154px;
-  border: 1px solid #9ec26d;
-  border-radius: 7px;
-  padding: 6px 8px;
-  font-size: 13px;
-  background-color: #ffffff;
-  vertical-align: middle;
-}
-.status-custom-apply {
-  width: 54px;
-  margin: 0 0 0 4px;
-  background-color: #49780e;
-  color: #ffffff;
-  border-radius: 7px;
-  padding: 7px 6px;
-  font-size: 12px;
-  vertical-align: middle;
-}
-.popup-clear {
-  width: 100%;
-  margin: 0;
-  background-color: #f6ebe6;
-  color: #8f3524;
-  border: 1px solid #e4c7bc;
-  border-radius: 7px;
-  padding: 7px 10px;
-  font-size: 12px;
-}
-</style>
-</head>
-<body>
-
-<div id="rotator">
-  <div id="scaleInner">
-    <div class="wrap" id="mainWrap">
-      <header>
-        <div class="header-box">
-          <h1 id="title">우이분소 근무 현황</h1>
-          <div id="time">--:--:--</div>
-        </div>
-      </header>
-
-      <main>
-        <div id="stats"></div>
-        <div id="groups"></div>
-        <div class="controls" id="controls"></div>
-      </main>
-    </div>
-  </div>
-
-  <!-- 숨김 엑셀 파일 선택 -->
-  <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" style="display:none;">
-
-  <!-- 엑셀 업로드 미리보기 모달 -->
-  <div class="modal-backdrop" id="excelModal">
-    <div class="modal-box">
-      <div class="modal-title" id="excelModalTitle">엑셀 근무표 반영 미리보기</div>
-      <div class="modal-summary" id="excelModalSummary"></div>
-      <div class="modal-warn" id="excelModalWarn" style="display:none;"></div>
-      <div class="modal-actions">
-        <button type="button" class="ghost" id="excelCancelBtn">취소</button>
-        <button type="button" class="secondary" id="excelConfirmBtn">근무표 기간 적용</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- 근무 상태 팝업 -->
-  <div class="popup-menu" id="statusMenu">
-    <div class="popup-title">근무 상태 선택</div>
-    <div class="popup-options" id="statusOptions"></div>
-    <div class="status-custom-row">
-      <input type="text" class="status-custom-input" id="statusCustomInput" placeholder="직접 입력">
-      <button type="button" class="status-custom-apply" id="statusCustomApplyBtn">적용</button>
-    </div>
-    <button type="button" class="popup-clear" id="statusClearBtn">초기화</button>
-  </div>
-
-  <!-- 근무 장소 팝업 -->
-  <div class="popup-menu" id="placeMenu">
-    <div class="popup-title" id="placeMenuTitle">근무 장소 선택</div>
-    <div class="popup-options" id="placeOptions"></div>
-    <button type="button" class="popup-clear" id="placeClearBtn">초기화</button>
-  </div>
-</div>
-
-<script>
 /* =========================================================
    1. 기본 설정
    ========================================================= */
@@ -552,257 +76,311 @@ var Store = {
     return true;
   },
 
-  getGroups: function() {
-    if (this.state.groups && this.state.groups instanceof Array && this.state.groups.length > 0) {
-      return this.state.groups;
-    }
-    return CONFIG.defaultGroups;
+  currentDate: null,
+  storageFailed: false,
+
+  getGroups: function(offsetDays) {
+    var day = this.state.scheduleByDate[this.getDateKey(offsetDays || 0)];
+    if (day && Array.isArray(day.groups) && day.groups.length) return day.groups;
+    var fallback = this.state.groups;
+    return Array.isArray(fallback) && fallback.length ? fallback : CONFIG.defaultGroups;
   },
 
-  ensureScheduleEntry: function(dateKey) {
-    if (!this.state.scheduleByDate || typeof this.state.scheduleByDate !== 'object') {
-      this.state.scheduleByDate = {};
+  // 날짜별 근무표가 있으면 화면과 수정 메뉴가 그 날짜의 같은 객체를 사용한다.
+  // 원격 데이터 수신, 단순 저장, 자정 전환으로 다른 날에 값을 복사하지 않는다.
+  selectToday: function(sourceDate, attendance, places) {
+    var key = this.getDateKey(0);
+    var day = this.state.scheduleByDate[key];
+    this.currentDate = key;
+    if (day) {
+      this.state.todayAtt = day.att = day.att || {};
+      this.state.todayPl = day.pl = day.pl || {};
+      this.state.groups = this.getGroups(0);
+    } else {
+      this.state.todayAtt = sourceDate === key && attendance ? attendance : {};
+      this.state.todayPl = sourceDate === key && places ? places : {};
     }
-    if (!this.state.scheduleByDate[dateKey]) {
-      this.state.scheduleByDate[dateKey] = { att: {}, pl: {} };
-    }
-    if (!this.state.scheduleByDate[dateKey].att) {
-      this.state.scheduleByDate[dateKey].att = {};
-    }
-    if (!this.state.scheduleByDate[dateKey].pl) {
-      this.state.scheduleByDate[dateKey].pl = {};
-    }
-    return this.state.scheduleByDate[dateKey];
-  },
-
-  hasExcelDate: function(dateKey) {
-    return !!(this.state.scheduleByDate && this.state.scheduleByDate[dateKey]);
-  },
-
-  applyScheduleEntryToTarget: function(dateKey, attObj, plObj) {
-    var entry = this.state.scheduleByDate && this.state.scheduleByDate[dateKey];
-    if (!entry) return false;
-    var srcAtt = entry.att || {};
-    var srcPl = entry.pl || {};
-    var k;
-    for (k in srcAtt) {
-      if (srcAtt.hasOwnProperty(k)) attObj[k] = srcAtt[k];
-    }
-    for (k in srcPl) {
-      if (srcPl.hasOwnProperty(k)) plObj[k] = this.cloneObj(srcPl[k]);
-    }
-    return true;
-  },
-
-  syncTodayWithExcelDate: function(forceOverwrite) {
-    var todayKey = this.getDateKey(0);
-    if (!this.hasExcelDate(todayKey)) return false;
-    if (forceOverwrite || this.isEmptyObj(this.state.todayAtt)) {
-      this.state.todayAtt = {};
-      this.state.todayPl = {};
-      this.applyScheduleEntryToTarget(todayKey, this.state.todayAtt, this.state.todayPl);
-      return true;
-    }
-    return false;
   },
 
   load: function() {
-    this.state.todayAtt = this.safeParse(this.keys.todayAtt, {});
-    this.state.todayPl = this.safeParse(this.keys.todayPl, {});
-    this.state.scheduleByDate = this.safeParse(this.keys.scheduleByDate, {});
+    var sourceDate;
+    try { sourceDate = localStorage.getItem(this.keys.date); } catch (e) {}
+    this.state.scheduleByDate = this.safeParse(this.keys.scheduleByDate, {}) || {};
     this.state.scheduleMeta = this.safeParse(this.keys.scheduleMeta, null);
-    var savedGroups = this.safeParse(this.keys.rosterGroups, null);
-    this.state.groups = (savedGroups && savedGroups instanceof Array && savedGroups.length > 0)
-      ? savedGroups
-      : this.cloneObj(CONFIG.defaultGroups);
-    this.checkRollover(false);
-    this.syncTodayWithExcelDate(false);
+    this.state.groups = this.safeParse(this.keys.rosterGroups, null) || this.cloneObj(CONFIG.defaultGroups);
+    this.selectToday(sourceDate, this.safeParse(this.keys.todayAtt), this.safeParse(this.keys.todayPl));
+    if (sourceDate !== this.currentDate) this.save(false);
   },
 
-  save: function(shouldSync) {
-    var todayKey = this.getDateKey(0);
-    if (this.hasExcelDate(todayKey)) {
-      this.state.scheduleByDate[todayKey] = {
-        att: this.cloneObj(this.state.todayAtt),
-        pl: this.cloneObj(this.state.todayPl)
+  save: function(shouldSync, change) {
+    if (change && change.name && !this.state.scheduleByDate[this.currentDate] && change.date === this.currentDate) {
+      // 기존 프로그램에서 엑셀 없이 수동으로 관리하던 오늘 현황도 날짜별로 보존한다.
+      this.state.scheduleByDate[this.currentDate] = {
+        att: this.state.todayAtt, pl: this.state.todayPl, groups: this.getGroups()
       };
+      change.full = !!Sync.lastSnapshot && !!Sync.remoteDate && Sync.remoteDate === this.currentDate;
     }
     try {
-      localStorage.setItem(this.keys.date, todayKey);
+      localStorage.setItem(this.keys.scheduleByDate, JSON.stringify(this.state.scheduleByDate));
+      localStorage.setItem(this.keys.scheduleMeta, JSON.stringify(this.state.scheduleMeta));
+      localStorage.setItem(this.keys.rosterGroups, JSON.stringify(this.getGroups()));
       localStorage.setItem(this.keys.todayAtt, JSON.stringify(this.state.todayAtt));
       localStorage.setItem(this.keys.todayPl, JSON.stringify(this.state.todayPl));
-      localStorage.setItem(this.keys.scheduleByDate, JSON.stringify(this.state.scheduleByDate));
-      localStorage.setItem(this.keys.scheduleMeta, JSON.stringify(this.state.scheduleMeta || null));
-      localStorage.setItem(this.keys.rosterGroups, JSON.stringify(this.getGroups()));
-    } catch (e) {}
-    if (shouldSync !== false) {
-      Sync.push();
-    }
+      localStorage.setItem(this.keys.date, this.currentDate);
+      this.storageFailed = false;
+    } catch (e) { this.storageFailed = true; }
+    if (shouldSync !== false && change) Sync.push(change);
   },
 
-  checkRollover: function(shouldSync) {
-    var currentKey = this.getDateKey(0);
-    var savedKey = null;
-    try { savedKey = localStorage.getItem(this.keys.date); } catch (e) {}
-
-    if (!savedKey) {
-      try { localStorage.setItem(this.keys.date, currentKey); } catch (e) {}
-      this.syncTodayWithExcelDate(false);
-      return false;
-    }
-    if (savedKey !== currentKey) {
-      if (typeof UI !== 'undefined') {
-        UI.previewOffset = 0;
-      }
-      this.state.todayAtt = {};
-      this.state.todayPl = {};
-      this.applyScheduleEntryToTarget(currentKey, this.state.todayAtt, this.state.todayPl);
-      this.save(shouldSync);
-      return true;
-    }
-    return false;
+  savePerson: function(name, offset) {
+    this.save(true, { name: name, date: this.getDateKey(offset) });
   },
 
-  getActiveAtt: function(offsetDays) {
-    var off = (offsetDays !== undefined) ? offsetDays : (UI ? UI.previewOffset : 0);
-    if (off && off !== 0) {
-      return this.ensureScheduleEntry(this.getDateKey(off)).att;
-    }
-    return this.state.todayAtt;
+  checkRollover: function() {
+    if (this.currentDate === this.getDateKey(0)) return false;
+    if (typeof UI !== 'undefined') UI.previewOffset = 0;
+    this.selectToday();
+    // 화면 전환은 편집이 아니므로 서버에 이전 탭의 근무표를 올리지 않는다.
+    this.save(false);
+    return true;
   },
 
-  getActivePl: function(offsetDays) {
-    var off = (offsetDays !== undefined) ? offsetDays : (UI ? UI.previewOffset : 0);
-    if (off && off !== 0) {
-      return this.ensureScheduleEntry(this.getDateKey(off)).pl;
-    }
-    return this.state.todayPl;
+  getActiveData: function(field, offsetDays, edit) {
+    var off = offsetDays === undefined ? UI.previewOffset : offsetDays;
+    if (!off) return field === 'att' ? this.state.todayAtt : this.state.todayPl;
+    var key = this.getDateKey(off);
+    var day = this.state.scheduleByDate[key];
+    if (!edit) return (day && day[field]) || {};
+    if (!day) day = this.state.scheduleByDate[key] = { groups: this.getGroups(off) };
+    if (!day[field]) day[field] = {};
+    return day[field];
+  },
+
+  getActiveAtt: function(offsetDays, edit) {
+    return this.getActiveData('att', offsetDays, edit);
+  },
+
+  getActivePl: function(offsetDays, edit) {
+    return this.getActiveData('pl', offsetDays, edit);
   }
 };
 
+
 /* =========================================================
-   3. Firebase 실시간 동기화
+   3. Firebase 동기화
    ========================================================= */
 var Sync = {
   lastSnapshot: '',
-  isApplying: false,
-  isFetching: false,
+  remoteDate: null,
+  pendingKey: 'office-board-unsent-v2',
+  pending: false,
+  changes: {},
+  inFlight: null,
+  sending: false,
+  fetching: false,
+  revision: 0,
 
   getUrl: function() {
-    var base = CONFIG.dbUrl.replace(/^\s+|\s+$/g, '').replace(/\/+$/, '');
+    var base = CONFIG.dbUrl.trim().replace(/\/+$/, '');
     return base ? (base + CONFIG.nodePath) : '';
   },
 
   getSnapshot: function(data) {
-    return JSON.stringify({
-      dateKey: data.dateKey || Store.getDateKey(0),
-      todayAttendance: data.todayAttendance || {},
-      todayPlaces: data.todayPlaces || {},
-      scheduleByDate: data.scheduleByDate || {},
-      scheduleMeta: data.scheduleMeta || null,
-      groups: data.groups || Store.getGroups()
+    return JSON.stringify([data.dateKey, data.todayAttendance, data.todayPlaces,
+      data.scheduleByDate, data.scheduleMeta, data.groups]);
+  },
+
+  status: function(message, warning) {
+    var label = document.getElementById('syncText');
+    if (!label) return;
+    label.textContent = (Store.storageFailed ? '기기 저장 실패 · ' : '') + message;
+    label.className = warning || Store.storageFailed ? 'sync-warn' : '';
+    document.getElementById('syncActions').style.display =
+      this.pending && !this.sending && !this.fetching ? 'inline' : 'none';
+  },
+
+  combine: function(older, latest) {
+    if (!older) return latest;
+    var result = Store.cloneObj(older);
+    Object.keys(latest).forEach(function(key) {
+      var a = result[key], b = latest[key];
+      if (!a || b.full) result[key] = b;
+      else if (!a.full) b.names.forEach(function(name) {
+        if (a.names.indexOf(name) < 0) a.names.push(name);
+      });
+    });
+    return result;
+  },
+
+  markPending: function(value) {
+    this.pending = value;
+    try {
+      if (value) localStorage.setItem(this.pendingKey, JSON.stringify(this.combine(this.inFlight, this.changes)));
+      else {
+        this.changes = {};
+        localStorage.removeItem(this.pendingKey);
+      }
+    } catch (e) { Store.storageFailed = true; }
+  },
+
+  // 한 번에 하나씩 전송한다. 전송 중 다시 편집하면 마지막 상태를 이어서 보낸다.
+  push: function(change) {
+    if (!this.getUrl()) return this.status('이 기기에만 저장');
+    var changes = this.changes;
+    if (change && change.dates) {
+      change.dates.forEach(function(key) { changes[key] = { full: true, imported: true }; });
+    } else if (change && change.name) {
+      var day = changes[change.date] || (changes[change.date] = { names: [] });
+      if (change.full) day.full = true;
+      if (!day.full && day.names.indexOf(change.name) < 0) day.names.push(change.name);
+    }
+    this.revision++;
+    this.markPending(true);
+    if (!this.sending) this.send();
+  },
+
+  send: function() {
+    if (!this.pending || this.sending) return;
+    var self = this, revision = this.revision;
+    var payload = { updatedAt: Date.now() };
+    // 업로드 대상 날짜 또는 수동 편집한 직원만 갱신한다. 다른 날짜는 서버에 그대로 둔다.
+    var sent = this.changes;
+    this.changes = {};
+    Object.keys(sent).forEach(function(key) {
+      var change = sent[key], day = Store.state.scheduleByDate[key];
+      if (!day) return;
+      var path = 'scheduleByDate/' + key;
+      if (change.imported) payload.scheduleMeta = Store.state.scheduleMeta;
+      if (change.full) payload[path] = day;
+      else change.names.forEach(function(name) {
+        payload[path + '/att/' + name] = (day.att || {})[name] || null;
+        payload[path + '/pl/' + name] = (day.pl || {})[name] || null;
+      });
+      if (key === Store.currentDate && (change.full || (self.remoteDate && self.remoteDate !== key))) {
+        payload.dateKey = key;
+        payload.todayAttendance = day.att || {};
+        payload.todayPlaces = day.pl || {};
+        payload.groups = Store.getGroups();
+      } else if (key === Store.currentDate) {
+        change.names.forEach(function(name) {
+          payload['todayAttendance/' + name] = (day.att || {})[name] || null;
+          payload['todayPlaces/' + name] = (day.pl || {})[name] || null;
+        });
+      }
+    });
+    this.sending = true;
+    this.inFlight = sent;
+    this.status('서버에 저장 중…');
+    this.request('PATCH', payload, function(ok) {
+      self.sending = false;
+      self.inFlight = null;
+      if (!ok) {
+        self.changes = self.combine(sent, self.changes);
+        self.markPending(true);
+        self.status('서버 저장 실패 · 다른 기기에는 반영되지 않았습니다.', true);
+        return;
+      }
+      self.lastSnapshot = '';
+      if (payload.dateKey) self.remoteDate = payload.dateKey;
+      if (revision !== self.revision) {
+        self.markPending(true);
+        return self.send();
+      }
+      self.markPending(false);
+      self.status('서버 저장 완료');
     });
   },
 
-  push: function() {
-    var url = this.getUrl();
-    if (!url || this.isApplying) return;
-
-    var payload = {
-      dateKey: Store.getDateKey(0),
-      todayAttendance: Store.state.todayAtt,
-      todayPlaces: Store.state.todayPl,
-      scheduleByDate: Store.state.scheduleByDate,
-      scheduleMeta: Store.state.scheduleMeta || null,
-      groups: Store.getGroups(),
-      updatedAt: new Date().getTime()
-    };
-
-    var snap = this.getSnapshot(payload);
-    if (snap === this.lastSnapshot) return;
-    this.lastSnapshot = snap;
-
-    try {
-      var xhr = new XMLHttpRequest();
-      xhr.open('PUT', url, true);
-      xhr.setRequestHeader('Content-Type', 'application/json');
-      xhr.send(JSON.stringify(payload));
-    } catch (e) {}
-  },
-
   applyRemote: function(data) {
-    if (!data || typeof data !== 'object') return;
+    if (this.pending || !data || typeof data !== 'object') return;
     var snap = this.getSnapshot(data);
     if (snap === this.lastSnapshot) return;
-
-    var prevSavedDate = null;
-    try { prevSavedDate = localStorage.getItem(Store.keys.date); } catch (e) {}
-    var todayKey = Store.getDateKey(0);
-
-    this.lastSnapshot = snap;
-    this.isApplying = true;
-
-    Store.state.todayAtt = data.todayAttendance || {};
-    Store.state.todayPl = data.todayPlaces || {};
+    this.remoteDate = data.dateKey || null;
+    if (Store.currentDate !== Store.getDateKey(0)) UI.previewOffset = 0;
     Store.state.scheduleByDate = data.scheduleByDate || {};
     Store.state.scheduleMeta = data.scheduleMeta || null;
-    if (data.groups && data.groups instanceof Array && data.groups.length > 0) {
-      Store.state.groups = data.groups;
-    }
-
-    if (prevSavedDate && prevSavedDate !== todayKey) {
-      UI.previewOffset = 0;
-    }
-
-    try {
-      localStorage.setItem(Store.keys.date, data.dateKey || todayKey);
-    } catch (e) {}
+    if (Array.isArray(data.groups) && data.groups.length) Store.state.groups = data.groups;
+    // 서버의 오늘 캐시는 날짜가 일치하고 그 날짜에 근무표가 없을 때만 유효하다.
+    Store.selectToday(data.dateKey, data.todayAttendance, data.todayPlaces);
     Store.save(false);
-    Store.checkRollover(false);
-    Store.syncTodayWithExcelDate(false);
-
+    this.lastSnapshot = snap;
     UI.closeMenus();
+    UI.tick();
     UI.render();
-    this.isApplying = false;
   },
 
-  poll: function() {
-    var self = this;
+  request: function(method, payload, done) {
+    var xhr = new XMLHttpRequest();
     var url = this.getUrl();
-    if (!url || this.isFetching) return;
-
-    this.isFetching = true;
     try {
-      var xhr = new XMLHttpRequest();
-      xhr.open('GET', url + '?t=' + new Date().getTime(), true);
-      xhr.onreadystatechange = function() {
-        if (xhr.readyState === 4) {
-          self.isFetching = false;
-          if (xhr.status >= 200 && xhr.status < 300 && xhr.responseText) {
-            try {
-              var json = JSON.parse(xhr.responseText);
-              if (json) self.applyRemote(json);
-            } catch (e) {}
-          }
-        }
+      xhr.open(method, url + (method === 'GET' ? '?t=' + Date.now() : ''), true);
+      xhr.timeout = 15000;
+      if (payload) xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.onload = function() {
+        if (xhr.status < 200 || xhr.status >= 300) return done(false);
+        var data;
+        try { data = JSON.parse(xhr.responseText || 'null'); }
+        catch (e) { return done(false); }
+        done(true, data);
       };
-      xhr.onerror = function() { self.isFetching = false; };
-      xhr.send();
-    } catch (e) {
-      this.isFetching = false;
-    }
+      xhr.onerror = xhr.ontimeout = xhr.onabort = function() { done(false); };
+      xhr.send(payload ? JSON.stringify(payload) : null);
+    } catch (e) { done(false); }
+  },
+
+  poll: function(replace) {
+    if (!this.getUrl() || this.fetching || this.sending || (this.pending && !replace)) return;
+    var self = this, revision = this.revision;
+    this.fetching = true;
+    if (replace) this.status('서버에서 불러오는 중…');
+    this.request('GET', null, function(ok, data) {
+      self.fetching = false;
+      // 편집 전 요청한 응답이 나중에 돌아와도 새 근무표에 덮어쓰지 않는다.
+      if (revision !== self.revision) {
+        if (self.pending && !self.sending) self.status('서버 저장 실패 · 재전송이 필요합니다.', true);
+        return;
+      }
+      if (!ok || (replace && !data)) {
+        self.status('서버에서 불러오지 못했습니다. 이 기기의 내용을 유지합니다.', true);
+        return;
+      }
+      if (replace) {
+        self.markPending(false);
+        self.lastSnapshot = '';
+      }
+      if (data) self.applyRemote(data);
+      self.status(data ? '서버 동기화 완료' : '서버에 저장된 근무표가 없습니다.');
+    });
   },
 
   start: function() {
+    if (!this.getUrl()) return this.status('기기 저장 모드');
     var self = this;
-    this.poll();
+    document.getElementById('syncRetry').onclick = function() {
+      if (confirm('이 기기에서 변경한 내용을 다시 전송할까요? 같은 날짜에 다른 기기에서 변경한 값이 덮어써질 수 있습니다.')) self.push();
+    };
+    document.getElementById('syncRestore').onclick = function() {
+      if (confirm('이 기기에서 보내지 못한 변경을 취소하고 서버의 근무표를 불러올까요?')) self.poll(true);
+    };
+    this.changes = Store.safeParse(this.pendingKey, {}) || {};
+    this.pending = Object.keys(this.changes).length > 0;
+    if (this.pending) this.status('서버에 저장되지 않은 변경이 있습니다.', true);
+    else {
+      this.status('서버 확인 중…');
+      this.poll();
+    }
     setInterval(function() { self.poll(); }, CONFIG.syncIntervalMs);
   }
 };
 
+
 /* =========================================================
    4. 우이분소 근무 현황표 엑셀 파싱 / 기간 반영 / 다운로드
    ========================================================= */
+function escapeHtml(value) {
+  return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 var ExcelManager = {
   pendingData: null,
 
@@ -816,116 +394,176 @@ var ExcelManager = {
     return String(raw).replace(/^\s+|\s+$/g, '').replace(/\s+/g, ' ');
   },
 
-  detectPlaceType: function(groupName, rowVals, colDateMap) {
-    if (groupName.indexOf('탐방해설') !== -1) return 'interp';
-    if (groupName.indexOf('환경관리') !== -1) return 'env';
+  workbook: null,
 
-    for (var colKey in colDateMap) {
-      if (!colDateMap.hasOwnProperty(colKey)) continue;
-      var txt = String(rowVals[Number(colKey)] || '').replace(/^\s+|\s+$/g, '');
-      if (!txt || txt === '끝') continue;
-      if (txt.indexOf('백') !== -1 || txt.indexOf('우') !== -1 || txt.indexOf('해설') !== -1) return 'interp';
-      if (/^[1-6]([,·\/\s]*[1-6])*$/.test(txt) || txt.indexOf('구역') !== -1) return 'env';
+  defaultSheet: function(wb) {
+    var names = wb.SheetNames || [];
+    var best = -1, chosen = '';
+    names.forEach(function(name, index) {
+      var title = name.replace(/\s/g, '');
+      var score = title === '근무계획(우이분소)' ? 20 :
+        (/우이분소/.test(title) ? 6 : 0) + (/근무계획/.test(title) ? 4 : /근무/.test(title) ? 2 : 0);
+      var sheetInfo = wb.Workbook && wb.Workbook.Sheets && wb.Workbook.Sheets[index];
+      if (sheetInfo && sheetInfo.Hidden) score -= 30;
+      if (!chosen || score > best) { best = score; chosen = name; }
+    });
+    return chosen;
+  },
+
+  // 시트의 첫 사용 셀이 A1이 아니어도 병합 좌표와 행·열 번호를 그대로 사용한다.
+  readRows: function(ws) {
+    var rows = [], maxCol = 0, missing = {}, mergedNames = {};
+    Object.keys(ws).forEach(function(ref) {
+      if (!/^[A-Z]+\d+$/.test(ref)) return;
+      var cell = ws[ref];
+      var invalid = cell.t === 'e' || (cell.f && (cell.v == null || cell.t === 'z'));
+      if (!invalid && (cell.v == null || cell.v === '')) return;
+      var pos = XLSX.utils.decode_cell(ref);
+      var row = rows[pos.r] || (rows[pos.r] = []);
+      maxCol = Math.max(maxCol, pos.c);
+      if (invalid) missing[ref] = true;
+      row[pos.c] = invalid ? '#계산오류' : cell.v;
+    });
+    (ws['!merges'] || []).forEach(function(range) {
+      var s = range.s, end = range.e;
+      var value = rows[s.r] && rows[s.r][s.c];
+      if (value == null || value === '') return;
+      for (var r = s.r; r <= Math.min(end.r, rows.length - 1); r++) {
+        var row = rows[r] || (rows[r] = []);
+        for (var c = s.c; c <= Math.min(end.c, maxCol); c++) {
+          // 병합 범위에서는 Excel 화면에 보이는 좌상단 값이 기준이다.
+          row[c] = value;
+          if (c === 1 && s.c === 1 && r > s.r) mergedNames[r] = s.r;
+        }
+      }
+    });
+    return { rows: rows, maxCol: maxCol, missing: missing, mergedNames: mergedNames };
+  },
+
+  // 세 행으로 나뉜 연·월·일, 날짜 셀, 일련번호, 한글/ISO 날짜를 구분한다.
+  fullDate: function(value, use1904) {
+    if (Object.prototype.toString.call(value) === '[object Date]') {
+      return [value.getFullYear(), value.getMonth() + 1, value.getDate()];
+    }
+    if (typeof value === 'number' && value > 9999 && value < 2958466) {
+      var parsed = XLSX.SSF.parse_date_code(value, { date1904: !!use1904 });
+      if (parsed) return [parsed.y, parsed.m, parsed.d];
+    }
+    var txt = this.cleanName(value).replace(/\([일월화수목금토]\)$/, '');
+    var m = txt.match(/^(\d{4})[./년-](\d{1,2})[./월-](\d{1,2})[일.]?$/) || txt.match(/^(\d{4})(\d{2})(\d{2})$/);
+    return m ? [+m[1], +m[2], +m[3]] : null;
+  },
+
+  dateKey: function(y, m, d) {
+    var check = new Date(y, m - 1, d);
+    if (y < 1900 || y > 9999 || check.getFullYear() !== y ||
+        check.getMonth() + 1 !== m || check.getDate() !== d) return '';
+    return y + '-' + Store.pad2(m) + '-' + Store.pad2(d);
+  },
+
+  readDates: function(grid, use1904) {
+    var rows = grid.rows, dayRow = 5, headerFound = false;
+    var columns = [], dates = [], errors = [], warnings = [];
+    for (var r = 2; r < Math.min(rows.length, 30); r++) {
+      if (/^(년|연도|년도)$/.test(this.cleanName((rows[r - 2] || [])[1])) &&
+          this.cleanName((rows[r - 1] || [])[1]) === '월' &&
+          /^(일|일자|날짜)$/.test(this.cleanName((rows[r] || [])[1]))) {
+        dayRow = r; headerFound = true; break;
+      }
+    }
+    if (!headerFound) {
+      for (r = 0; r < Math.min(rows.length, 20); r++) {
+        var row = rows[r] || [];
+        if (this.fullDate(row[2], use1904) && /^(성명|이름|날짜|일자|직원명)$/.test(this.cleanName(row[1]))) {
+          dayRow = r; break;
+        }
+      }
+    }
+
+    var yearRow = rows[dayRow - 2] || [], monthRow = rows[dayRow - 1] || [], days = rows[dayRow] || [];
+    var y = 0, m = 0;
+    for (var c = 2; c <= grid.maxCol; c++) {
+      var ys = this.cleanName(yearRow[c]), ms = this.cleanName(monthRow[c]), ds = this.cleanName(days[c]);
+      if (ys === '끝' || ms === '끝' || ds === '끝') break;
+      var col = XLSX.utils.encode_col(c);
+      if ([ys, ms, ds].indexOf('#계산오류') >= 0) {
+        errors.push(col + '열 날짜 수식의 계산 결과가 없습니다. 엑셀에서 다시 계산하고 저장해 주세요.');
+        continue;
+      }
+      var yearDate = this.fullDate(yearRow[c], use1904);
+      var monthDate = this.fullDate(monthRow[c], use1904);
+      var full = this.fullDate(days[c], use1904);
+      var ym = ys.match(/^(\d{4})년?$/), mm = ms.match(/^(\d{1,2})월?$/);
+      if (yearDate || ym) y = yearDate ? yearDate[0] : +ym[1];
+      if (monthDate || mm) m = monthDate ? monthDate[1] : +mm[1];
+      if (!ds || /^(전반|후반|비고|합계|계|소계|구분|요일)$/.test(ds)) continue;
+      var day = ds.match(/^(\d{1,2})일?(?:\([일월화수목금토]\))?$/);
+      var md = ds.match(/^(\d{1,2})[월./-](\d{1,2})[일.]?(?:\([일월화수목금토]\))?$/);
+      if (full) { y = full[0]; m = full[1]; }
+      else if (md) m = +md[1];
+      else if (!day && !/\d/.test(ds)) {
+        if (dates.length) warnings.push(col + '열의 날짜를 읽을 수 없어 제외했습니다 (' + ds + ').');
+        continue;
+      }
+      var d = full ? full[2] : md ? +md[2] : day ? +day[1] : 0;
+      var key = this.dateKey(y, m, d);
+      if (!key) {
+        errors.push(col + (dayRow + 1) + '의 연·월·일을 확인해 주세요 (' + [ys, ms, ds].join(' / ') + ').');
+        continue;
+      }
+      if (dates.indexOf(key) < 0) dates.push(key);
+      else warnings.push(key + ' 날짜가 여러 열에 있어 같은 직원의 값을 대조했습니다.');
+      columns.push({ col: c, key: key });
+    }
+    return { dayRow: dayRow, columns: columns, dates: dates.sort(), errors: errors, warnings: warnings };
+  },
+
+  // 이름이나 설명 속의 한 글자, 시간·일수에 포함된 숫자는 장소로 분류하지 않는다.
+  placesFor: function(text, type) {
+    var compact = text.trim().replace(/^순찰\s*/, '').replace(/^\((.*)\)$/, '$1');
+    var tags = compact.replace(/[\s,，·、/+&]+/g, '');
+    if (!tags) return [];
+    var valid = CONFIG.places[type] || [];
+    if (type === 'env') {
+      if (!/^(?:[1-6](?:구역)?)+$/.test(tags)) return [];
+      return valid.filter(function(place) { return tags.indexOf(place[0]) >= 0; });
+    }
+    if (type === 'interp') {
+      var tokens = tags.match(/백운탐방지원센터|우이령탐방지원센터|백운|우이령|해설|백|우/g);
+      if (!tokens || tokens.join('') !== tags) return [];
+      return valid.filter(function(place) { return tags.indexOf(place[0]) >= 0; });
+    }
+    return [];
+  },
+
+  detectPlaceType: function(group, row, columns) {
+    var name = this.cleanName(group);
+    if (/탐방해설/.test(name)) return 'interp';
+    if (/환경관리/.test(name)) return 'env';
+    for (var i = 0; i < columns.length; i++) {
+      var text = this.cleanGroup(row[columns[i].col]);
+      if (this.placesFor(text, 'interp').length) return 'interp';
+      if (this.placesFor(text, 'env').length) return 'env';
     }
     return null;
   },
 
-  expandMergedCells: function(ws, rows) {
-    var merges = ws['!merges'];
-    if (!merges || !merges.length) return rows;
-
-    for (var m = 0; m < merges.length; m++) {
-      var range = merges[m];
-      var sRow = range.s.r;
-      var eRow = range.e.r;
-      var sCol = range.s.c;
-      var eCol = range.e.c;
-
-      var baseVal = (rows[sRow] && sCol < rows[sRow].length) ? rows[sRow][sCol] : '';
-      if (baseVal === null || baseVal === undefined || String(baseVal).replace(/^\s+|\s+$/g, '') === '') {
-        continue;
-      }
-
-      for (var r = sRow; r <= eRow; r++) {
-        if (!rows[r]) rows[r] = [];
-        for (var c = sCol; c <= eCol; c++) {
-          if (r === sRow && c === sCol) continue;
-          var cur = rows[r][c];
-          if (cur === null || cur === undefined || String(cur).replace(/^\s+|\s+$/g, '') === '') {
-            rows[r][c] = baseVal;
-          }
-        }
-      }
-    }
-    return rows;
+  interpretCell: function(value, type) {
+    var text = value == null ? '' : String(value).trim();
+    var compact = this.cleanName(text);
+    if (/^(끝|전반|후반)$/.test(compact)) return null;
+    if (!compact) return { status: '순찰', places: [] };
+    var aliases = { '●': '휴무', '휴': '휴무', '연': '연가', '공': '공가', '병': '병가', '출': '출장' };
+    if (Object.prototype.hasOwnProperty.call(aliases, compact)) return { status: aliases[compact], places: [] };
+    if (compact === '미지정' || CONFIG.statuses.indexOf(compact) >= 0) return { status: compact, places: [] };
+    var places = this.placesFor(text, type);
+    return { status: places.length ? '순찰' : text, places: places };
   },
 
-  parseNum: function(val) {
-    if (val === null || val === undefined || val === '') return NaN;
-    if (typeof val === 'number') return val;
-    var m = String(val).match(/\d+/);
-    return m ? Number(m[0]) : NaN;
-  },
-
-  interpretCell: function(rawVal, placeType) {
-    var text = (rawVal === null || rawVal === undefined)
-      ? ''
-      : String(rawVal).replace(/^\s+|\s+$/g, '');
-
-    if (text === '끝') return null;
-    if (text === '') {
-      return { status: '순찰', places: [] };
-    }
-    if (text === '전반' || text === '후반') {
-      return null;
-    }
-
-    var places = [];
-    if (placeType === 'interp') {
-      if (text.indexOf('백') !== -1) places.push('백운탐방지원센터');
-      if (text.indexOf('우') !== -1) places.push('우이령탐방지원센터');
-      if (text.indexOf('해설') !== -1) places.push('해설');
-    } else if (placeType === 'env') {
-      var nums = text.match(/[1-6]/g);
-      if (nums && nums.length > 0) {
-        var validEnv = CONFIG.places.env;
-        for (var i = 0; i < nums.length; i++) {
-          var z = nums[i] + '구역';
-          if (validEnv.indexOf(z) !== -1 && places.indexOf(z) === -1) {
-            places.push(z);
-          }
-        }
-        places.sort(function(a, b) {
-          return validEnv.indexOf(a) - validEnv.indexOf(b);
-        });
-      }
-    }
-
-    if (places.length > 0 || text === '순찰') {
-      return { status: '순찰', places: places };
-    }
-    if (text === '●' || text === '휴' || text === '휴무') {
-      return { status: '휴무', places: [] };
-    }
-    if (text === '연' || text === '연가') {
-      return { status: '연가', places: [] };
-    }
-    if (text === '공' || text === '공가') {
-      return { status: '공가', places: [] };
-    }
-    if (text === '병' || text === '병가') {
-      return { status: '병가', places: [] };
-    }
-    if (text === '출' || text === '출장') {
-      return { status: '출장', places: [] };
-    }
-
-    return { status: text, places: [] };
-  },
 
   encodeCell: function(status, places, placeType) {
     var st = (typeof status === 'string') ? status.replace(/^\s+|\s+$/g, '') : '';
-    if (!st || st === '미지정') return '';
+    if (!st || st === '미지정') return '미지정';
 
     if (st === '순찰') {
       if (places && places.length > 0) {
@@ -961,211 +599,249 @@ var ExcelManager = {
     return st;
   },
 
-  parseWorkbook: function(wb) {
-    var targetSheetName = '';
-    for (var i = 0; i < wb.SheetNames.length; i++) {
-      if (wb.SheetNames[i].indexOf('근무계획') !== -1) {
-        targetSheetName = wb.SheetNames[i];
-        break;
+  parseWorkbook: function(wb, sheetName) {
+    var selected = sheetName || this.defaultSheet(wb);
+    var ws = wb.Sheets[selected];
+    if (!ws) throw new Error('선택한 시트를 찾을 수 없습니다.');
+    var grid = this.readRows(ws);
+    var props = wb.Workbook && wb.Workbook.WBProps;
+    var header = this.readDates(grid, props && props.date1904);
+    var errors = header.errors, warnings = header.warnings;
+    var dates = header.dates, columns = header.columns;
+    var byDate = {}, sources = {}, groups = [], staff = [], groupMap = Object.create(null);
+    var seen = Object.create(null), currentGroup = '기타', custom = Object.create(null);
+    dates.forEach(function(d) {
+      byDate[d] = { att: {}, pl: {} };
+      sources[d] = Object.create(null);
+    });
+    if (!dates.length) errors.push('날짜를 찾지 못했습니다. C열부터 연·월·일이 있는 4~6행 또는 날짜 행을 확인해 주세요.');
+
+    for (var r = header.dayRow + 1; r < grid.rows.length; r++) {
+      var row = grid.rows[r] || [];
+      var group = this.cleanGroup(row[0]), name = this.cleanName(row[1]);
+      if (name === '끝' || group === '끝') break;
+      if (group && !/^(구분|직렬|직종)$/.test(group)) currentGroup = group;
+      if (!name || /^(일자|요일|이름|성명|직원명|전반|후반|비고|합계|소계|계)$/.test(name)) continue;
+      if (/^(?:__proto__|prototype|constructor|hasOwnProperty)$/.test(name) ||
+          /[.#$\[\]\/\x00-\x1f\x7f]/.test(name) || group === '#계산오류') {
+        errors.push((r + 1) + '행의 직렬과 성명을 확인해 주세요. 저장할 수 없는 문자 또는 수식 오류가 있습니다.');
+        continue;
       }
+      var person = seen[name];
+      if (person && grid.mergedNames[r] !== person.row) {
+        // 직렬 이동을 내보낸 경우에만 같은 이름을 허용한다. 날짜별 중복은 아래에서 검사한다.
+        if (groupMap[currentGroup] && groupMap[currentGroup].names.indexOf(name) >= 0) {
+          errors.push('B' + (person.row + 1) + '과 B' + (r + 1) + '에 같은 이름이 있습니다 (' + name + '). 이름을 구분해 주세요.');
+          continue;
+        }
+        person = null;
+      }
+      var type = this.detectPlaceType(currentGroup, row, columns);
+      if (!person) {
+        var grp = groupMap[currentGroup];
+        if (!grp) {
+          grp = groupMap[currentGroup] = { name: currentGroup, names: [], placeType: type };
+          groups.push(grp);
+        }
+        grp.names.push(name);
+        person = seen[name] = { name: name, row: r, group: grp, rows: [] };
+        staff.push(person);
+      }
+      if (!person.group.placeType && type) person.group.placeType = type;
+      person.rows.push(r);
     }
-    if (!targetSheetName && wb.SheetNames.length > 0) {
-      targetSheetName = wb.SheetNames[0];
-    }
+    if (!staff.length) errors.push('B열에서 직원 명단을 찾지 못했습니다. 성명과 ‘끝’ 표시를 확인해 주세요.');
 
-    var ws = wb.Sheets[targetSheetName];
-    var rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
-    rows = this.expandMergedCells(ws, rows);
-
-    var rowYear = rows[3] || [];
-    var rowMonth = rows[4] || [];
-    var rowDay = rows[5] || [];
-
-    var colDateMap = {};
-    var dateList = [];
-
-    for (var c = 2; c < Math.max(rowYear.length, rowMonth.length, rowDay.length); c++) {
-      var yRaw = String(rowYear[c] || '').replace(/^\s+|\s+$/g, '');
-      var mRaw = String(rowMonth[c] || '').replace(/^\s+|\s+$/g, '');
-      var dRaw = String(rowDay[c] || '').replace(/^\s+|\s+$/g, '');
-
-      if (yRaw === '끝' || mRaw === '끝' || dRaw === '끝') {
-        break;
-      }
-
-      var yr = this.parseNum(rowYear[c]);
-      var mo = this.parseNum(rowMonth[c]);
-      var dy = this.parseNum(rowDay[c]);
-
-      if (!isNaN(yr) && !isNaN(mo) && !isNaN(dy) && mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31) {
-        var dk = yr + '-' + Store.pad2(mo) + '-' + Store.pad2(dy);
-        colDateMap[c] = dk;
-        dateList.push(dk);
-      }
-    }
-
-    var byDate = {};
-    var parsedGroups = [];
-    var groupIndexMap = {};
-    var currentGroupName = '기타';
-    var totalStaffCount = 0;
-    var warnings = [];
-    var seenNames = {};
-
-    for (var r = 6; r < rows.length; r++) {
-      var curRow = rows[r] || [];
-      var rawName = curRow[1];
-      var trimmedName = String(rawName || '').replace(/^\s+|\s+$/g, '');
-      if (trimmedName === '끝') break;
-
-      var gNameRaw = this.cleanGroup(curRow[0]);
-      if (gNameRaw && gNameRaw !== '끝') {
-        currentGroupName = gNameRaw;
-      }
-
-      var cleanNm = this.cleanName(rawName);
-      if (!cleanNm) continue;
-
-      if (seenNames[cleanNm]) {
-        warnings.push('중복 이름 발견: "' + cleanNm + '" (기존 항목 덮어씀)');
-      }
-      seenNames[cleanNm] = true;
-      totalStaffCount++;
-
-      var placeType = this.detectPlaceType(currentGroupName, curRow, colDateMap);
-
-      if (!groupIndexMap.hasOwnProperty(currentGroupName)) {
-        groupIndexMap[currentGroupName] = parsedGroups.length;
-        parsedGroups.push({
-          name: currentGroupName,
-          names: [],
-          placeType: placeType
+    // 날짜나 성명 병합으로 생긴 여러 칸은 명시한 값을 우선하고 충돌을 숨기지 않는다.
+    var self = this, assignments = {};
+    dates.forEach(function(key) { assignments[key] = Object.create(null); });
+    staff.forEach(function(person) {
+      var name = person.name, values = {};
+      person.rows.forEach(function(r) {
+        columns.forEach(function(column) {
+          var key = column.key, c = column.col;
+          var ref = XLSX.utils.encode_cell({ r: r, c: c });
+          if (grid.missing[ref]) {
+            errors.push(ref + '의 수식을 계산할 수 없습니다. 엑셀에서 계산 후 저장한 파일을 사용해 주세요.');
+            return;
+          }
+          var raw = grid.rows[r][c], explicit = !!self.cleanName(raw);
+          // 대조용 원문과 셀 주소는 미리보기에서만 사용한다.
+          if (raw !== '명단 제외') {
+            var src = sources[key][name] || (sources[key][name] = []);
+            src.push(ref + ' · ' + (explicit ? String(raw).trim() : '빈칸'));
+          }
+          var decoded = self.interpretCell(raw, person.group.placeType);
+          if (!decoded) return;
+          var prev = values[key];
+          if (prev && !explicit) return;
+          if (prev && prev.explicit) {
+            if (prev.value.status !== decoded.status) {
+              errors.push(name + '의 ' + key + ' 근무가 ' + prev.ref + '과 ' + ref + '에서 다릅니다.');
+              return;
+            }
+            prev.value.places.forEach(function(place) {
+              if (decoded.places.indexOf(place) < 0) decoded.places.push(place);
+            });
+            var order = CONFIG.places[person.group.placeType] || [];
+            decoded.places.sort(function(a, b) { return order.indexOf(a) - order.indexOf(b); });
+          }
+          values[key] = { ref: ref, explicit: explicit, value: decoded };
         });
-      }
-      var grpObj = parsedGroups[groupIndexMap[currentGroupName]];
-      if (!grpObj.placeType && placeType) {
-        grpObj.placeType = placeType;
-      }
-      grpObj.names.push(cleanNm);
-
-      for (var colIdxStr in colDateMap) {
-        if (!colDateMap.hasOwnProperty(colIdxStr)) continue;
-        var colIdx = Number(colIdxStr);
-        var cellVal = curRow[colIdx];
-        var parsed = this.interpretCell(cellVal, placeType);
-        if (!parsed) continue;
-
-        var dateKey = colDateMap[colIdxStr];
-        if (!byDate[dateKey]) {
-          byDate[dateKey] = { att: {}, pl: {} };
+      });
+      dates.forEach(function(key) {
+        var data = values[key] && values[key].value, day = byDate[key];
+        if (data && data.status === '명단 제외') return;
+        var previous = assignments[key][name];
+        if (previous) {
+          errors.push(key + '에 같은 이름이 두 번 나옵니다 (' + name + ', B' + (previous.row + 1) + '과 B' + (person.row + 1) + ').');
+          return;
         }
-        byDate[dateKey].att[cleanNm] = parsed.status;
-        if (parsed.places.length > 0) {
-          byDate[dateKey].pl[cleanNm] = parsed.places;
-        } else {
-          delete byDate[dateKey].pl[cleanNm];
-        }
-      }
-    }
+        assignments[key][name] = person;
+        if (!data) return;
+        if (data.status !== '미지정' && CONFIG.statuses.indexOf(data.status) < 0) custom[data.status] = true;
+        day.att[name] = data.status;
+        if (data.places.length) day.pl[name] = data.places;
+      });
+    });
 
+    dates.forEach(function(key) {
+      var day = byDate[key];
+      day.groups = groups.map(function(g) {
+        return { name: g.name, placeType: g.placeType, names: g.names.filter(function(n) {
+          return assignments[key][n] && assignments[key][n].group === g;
+        }) };
+      }).filter(function(g) { return g.names.length; });
+      if (staff.length && !Object.keys(day.att).length && !errors.length) {
+        errors.push(key + '에 적용할 근무 값이 없습니다. 전반·후반 표시와 날짜 열을 확인해 주세요.');
+      }
+    });
+    var other = Object.keys(custom);
+    if (other.length) warnings.push('기타 표기는 원문대로 표시하며 출근 인원에서 제외합니다. ' + other.slice(0, 8).join(', ') + (other.length > 8 ? ' 외' : ''));
     return {
-      sheetName: targetSheetName,
-      byDate: byDate,
-      dates: dateList,
-      groups: parsedGroups,
-      startDate: dateList.length > 0 ? dateList[0] : '',
-      endDate: dateList.length > 0 ? dateList[dateList.length - 1] : '',
-      staffCount: totalStaffCount,
-      warnings: warnings
+      sheetName: selected, byDate: byDate, sources: sources, dates: dates, groups: groups,
+      startDate: dates[0] || '', endDate: dates[dates.length - 1] || '',
+      staffCount: Object.keys(seen).length, warnings: warnings, errors: errors
     };
+  },
+
+
+  openWorkbook: function(wb) {
+    this.workbook = wb;
+    var self = this;
+    var select = document.getElementById('excelSheet');
+    select.innerHTML = '';
+    wb.SheetNames.forEach(function(name) { select.add(new Option(name, name)); });
+    select.value = this.defaultSheet(wb);
+    select.disabled = wb.SheetNames.length <= 1;
+    select.onchange = function() {
+      try {
+        self.openModal(self.parseWorkbook(wb, select.value));
+      } catch (e) {
+        self.openModal({ sheetName: select.value, errors: [e.message || '시트를 읽을 수 없습니다.'] });
+      }
+    };
+    select.onchange();
   },
 
   openModal: function(parsed) {
     this.pendingData = parsed;
-    var modal = document.getElementById('excelModal');
-    var titleEl = document.getElementById('excelModalTitle');
-    var sumEl = document.getElementById('excelModalSummary');
-    var warnEl = document.getElementById('excelModalWarn');
-    var confirmBtn = document.getElementById('excelConfirmBtn');
-
-    if (!parsed || parsed.dates.length === 0 || parsed.staffCount === 0) {
-      titleEl.innerHTML = '근무표 인식 실패';
-      sumEl.innerHTML = '4·5·6행(년/월/일) 또는 B7 아래(\'끝\' 이전) 직원 명단을 찾지 못했습니다. <strong>근무계획(우이분소)</strong> 시트 양식을 확인해 주세요.';
-      warnEl.style.display = 'none';
-      confirmBtn.style.display = 'none';
-      modal.className = 'modal-backdrop open';
-      return;
-    }
-
-    var todayKey = Store.getDateKey(0);
-    var hasTodayInExcel = parsed.dates.indexOf(todayKey) !== -1;
-
-    confirmBtn.style.display = 'inline-block';
-    titleEl.innerHTML = '엑셀 근무표 반영 미리보기 (' + parsed.sheetName + ')';
-    sumEl.innerHTML =
-      '<strong>인식 기간:</strong> ' + parsed.startDate + ' ~ ' + parsed.endDate + ' (' + parsed.dates.length + '일)<br>' +
-      '<strong>오늘 날짜 대조:</strong> ' + todayKey + (hasTodayInExcel ? ' (일치 - 오늘 현황 반영)' : ' (미포함 - 기간만 저장)') + '<br>' +
-      '<strong>인식 인원:</strong> ' + parsed.staffCount + '명 (직렬 ' + parsed.groups.length + '개, B7~\'끝\' 기준)<br>' +
-      '<strong>적용 규칙:</strong> 빈칸=순찰, ●=휴무, 연/연가=연가, 해설=순찰+해설, 전반·후반 제외';
-
-    if (parsed.warnings && parsed.warnings.length > 0) {
-      warnEl.innerHTML = parsed.warnings.join('<br>');
-      warnEl.style.display = 'block';
+    var self = this, errors = parsed.errors || [], warnings = parsed.warnings || [];
+    var summary = document.getElementById('excelModalSummary');
+    var warn = document.getElementById('excelModalWarn');
+    var confirmButton = document.getElementById('excelConfirmBtn');
+    var valid = !errors.length && parsed.dates && parsed.dates.length && parsed.staffCount;
+    document.getElementById('excelModalTitle').textContent = valid ? '근무표 반영 미리보기' : '근무표를 확인해 주세요';
+    confirmButton.disabled = !valid;
+    document.getElementById('excelPreview').hidden = !valid;
+    warn.style.display = errors.length || warnings.length ? 'block' : 'none';
+    warn.textContent = errors.concat(warnings).join('\n');
+    var today = Store.getDateKey(0), tomorrow = Store.getDateKey(1);
+    if (valid) {
+      var hasToday = !!parsed.byDate[today];
+      summary.innerHTML =
+        '<strong>' + parsed.startDate + ' ~ ' + parsed.endDate + '</strong> · ' + parsed.dates.length + '일 · ' + parsed.staffCount + '명<br>' +
+        (hasToday ? '오늘(' + today + ') 근무와 명단을 교체합니다.' : '오늘(' + today + ')은 포함되지 않아 현재 화면을 유지합니다.') +
+        '<br>표에 있는 날짜만 적용합니다. 빈칸은 순찰, ●는 휴무, 연은 연가입니다.';
+      var select = document.getElementById('excelDay');
+      select.innerHTML = '';
+      parsed.dates.forEach(function(d) {
+        select.add(new Option(d + (d === today ? ' (오늘)' : d === tomorrow ? ' (내일)' : ''), d));
+      });
+      select.value = hasToday ? today : parsed.byDate[tomorrow] ? tomorrow : parsed.startDate;
+      select.onchange = function() { self.renderPreview(select.value); };
+      select.onchange();
     } else {
-      warnEl.style.display = 'none';
+      summary.textContent = '근무표를 적용하지 않았습니다. 시트를 바꾸거나 표시된 항목을 수정한 뒤 다시 올려 주세요.';
     }
+    document.getElementById('excelModal').className = 'modal-backdrop open';
+  },
 
-    modal.className = 'modal-backdrop open';
+  renderPreview: function(key) {
+    var day = this.pendingData.byDate[key], list = document.getElementById('excelPeople');
+    var sources = this.pendingData.sources[key];
+    var rows = '', count = 0, present = 0;
+    day.groups.forEach(function(group) {
+      group.names.forEach(function(name) {
+        var status = day.att[name] || '미지정';
+        var places = day.pl[name] || [];
+        count++;
+        if (status === '순찰') present++;
+        rows += '<tr><td>' + escapeHtml(group.name) + '</td><td>' + escapeHtml(name) + '</td><td>' +
+          escapeHtml((sources[name] || []).join(' / ')) + '</td><td>' +
+          escapeHtml(status) + (places.length ? ' · ' + escapeHtml(places.join(', ')) : '') + '</td></tr>';
+      });
+    });
+    list.innerHTML = rows;
+    document.getElementById('excelTotals').textContent = '출근 ' + present + '명 · 미출근 ' + (count - present) + '명';
+    document.getElementById('excelTableWrap').scrollTop = 0;
   },
 
   closeModal: function() {
     this.pendingData = null;
+    this.workbook = null;
+    document.getElementById('excelSheet').onchange = null;
+    document.getElementById('excelSheet').innerHTML = '';
+    document.getElementById('excelPeople').innerHTML = '';
+    document.getElementById('excelModalWarn').textContent = '';
     document.getElementById('excelModal').className = 'modal-backdrop';
     document.getElementById('excelFileInput').value = '';
   },
 
   applyPending: function() {
-    if (!this.pendingData || !this.pendingData.byDate) return;
-
-    if (this.pendingData.groups && this.pendingData.groups.length > 0) {
-      Store.state.groups = Store.cloneObj(this.pendingData.groups);
-    }
-
-    var incoming = this.pendingData.byDate;
-    for (var dKey in incoming) {
-      if (!incoming.hasOwnProperty(dKey)) continue;
-      Store.state.scheduleByDate[dKey] = {
-        att: Store.cloneObj(incoming[dKey].att || {}),
-        pl: Store.cloneObj(incoming[dKey].pl || {})
-      };
-    }
-
+    var data = this.pendingData;
+    if (!data || !data.byDate || !data.dates.length || !data.staffCount || (data.errors && data.errors.length)) return;
+    Store.checkRollover(false);
+    var today = Store.currentDate;
+    var schedule = Store.state.scheduleByDate;
+    var oldGroups = Store.getGroups();
+    // 기존 버전이 저장한 날짜별 명단 없는 기록은 당시의 공통 명단을 유지한다.
+    Object.keys(schedule).forEach(function(d) {
+      if (!schedule[d].groups) schedule[d].groups = oldGroups;
+    });
+    data.dates.forEach(function(d) {
+      var day = data.byDate[d];
+      schedule[d] = { att: day.att || {}, pl: day.pl || {}, groups: day.groups || data.groups };
+    });
     Store.state.scheduleMeta = {
-      sheetName: this.pendingData.sheetName,
-      startDate: this.pendingData.startDate,
-      endDate: this.pendingData.endDate,
-      uploadedAt: new Date().getTime()
+      sheetName: data.sheetName, startDate: data.startDate, endDate: data.endDate, uploadedAt: Date.now()
     };
-
-    var todayKey = Store.getDateKey(0);
-    if (Store.state.scheduleByDate[todayKey]) {
-      Store.state.todayAtt = Store.cloneObj(Store.state.scheduleByDate[todayKey].att || {});
-      Store.state.todayPl = Store.cloneObj(Store.state.scheduleByDate[todayKey].pl || {});
-    }
-
+    if (data.byDate[today]) Store.selectToday();
     UI.previewOffset = 0;
-    Store.save(true);
-    var rangeText = this.pendingData.startDate + ' ~ ' + this.pendingData.endDate;
     this.closeModal();
     UI.closeMenus();
+    Store.save(true, { dates: data.dates });
     UI.tick();
     UI.render();
-    alert('엑셀 근무표(' + rangeText + ', ' + this.pendingData.staffCount + '명)가 반영되었습니다.');
+    var detail = data.byDate[today] ? '오늘 근무 현황을 갱신했습니다.' : '오늘은 포함되지 않아 오늘 근무 현황은 그대로입니다.';
+    alert(data.sheetName + ' · ' + data.dates.length + '일 · ' + data.staffCount + '명\n' + detail +
+      '\n' + (Store.storageFailed ? '기기에 저장할 수 없습니다. ' : '') + '서버 저장 결과는 화면 하단에서 확인해 주세요.');
   },
+
 
   exportWorkbook: function() {
     if (typeof XLSX === 'undefined') {
-      alert('엑셀 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');
+      alert('엑셀 읽기 기능을 시작하지 못했습니다. HTML 파일을 다시 열어 주세요.');
       return;
     }
 
@@ -1175,6 +851,7 @@ var ExcelManager = {
     var hasToday = !Store.isEmptyObj(Store.state.todayAtt);
     if (hasToday || scheduleMap[todayKey]) {
       scheduleMap[todayKey] = {
+        groups: Store.getGroups(),
         att: Store.cloneObj(Store.state.todayAtt),
         pl: Store.cloneObj(Store.state.todayPl)
       };
@@ -1219,23 +896,37 @@ var ExcelManager = {
     aoa.push(rowMonth);
     aoa.push(rowDay);
 
-    var groups = Store.getGroups();
-    for (var g = 0; g < groups.length; g++) {
-      var grp = groups[g];
-      for (var n = 0; n < grp.names.length; n++) {
-        var name = grp.names[n];
-        var personRow = [grp.name, name];
+    // 기간 중 명단이 바뀌어도 과거·미래 직원의 행을 빠뜨리지 않는다.
+    var people = Object.create(null), order = [], dayMaps = {};
+    var base = Store.getGroups();
+    dateKeys.forEach(function(key) {
+      var map = dayMaps[key] = Object.create(null);
+      (scheduleMap[key].groups || base).forEach(function(group) {
+        group.names.forEach(function(name) {
+          var id = JSON.stringify([group.name, name]);
+          if (!people[id]) {
+            people[id] = { group: group, name: name };
+            order.push(id);
+          }
+          map[id] = group;
+        });
+      });
+    });
+    var self = this;
+    order.forEach(function(id) {
+      var name = people[id].name;
+      var row = [people[id].group.name, name];
+      dateKeys.forEach(function(key) {
+        var group = dayMaps[key][id], entry = scheduleMap[key];
+        if (!group) { row.push('명단 제외'); return; }
+        var status = (entry.att || {})[name];
+        var places = (entry.pl || {})[name] || [];
+        row.push(self.encodeCell(status, places, group.placeType));
+      });
+      row.push('끝');
+      aoa.push(row);
+    });
 
-        for (var d = 0; d < dateKeys.length; d++) {
-          var entry = scheduleMap[dateKeys[d]] || { att: {}, pl: {} };
-          var st = (entry.att && entry.att[name]) ? entry.att[name] : '';
-          var pl = (entry.pl && entry.pl[name]) ? entry.pl[name] : [];
-          personRow.push(this.encodeCell(st, pl, grp.placeType));
-        }
-        personRow.push('끝');
-        aoa.push(personRow);
-      }
-    }
 
     aoa.push(['', '끝']);
 
@@ -1384,8 +1075,8 @@ var UI = {
     };
     document.getElementById('placeClearBtn').onclick = function() {
       if (!self.activePlaceTarget) return;
-      delete Store.getActivePl(self.previewOffset)[self.activePlaceTarget.name];
-      Store.save();
+      delete Store.getActivePl(self.previewOffset, true)[self.activePlaceTarget.name];
+      Store.savePerson(self.activePlaceTarget.name, self.previewOffset);
       self.closeMenus();
       self.render();
     };
@@ -1395,23 +1086,33 @@ var UI = {
       var files = e.target ? e.target.files : (fileInput.files || []);
       if (!files || !files[0]) return;
       if (typeof XLSX === 'undefined') {
-        alert('엑셀 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');
+        alert('엑셀 읽기 기능을 시작하지 못했습니다. HTML 파일을 다시 열어 주세요.');
         fileInput.value = '';
         return;
       }
 
       var reader = new FileReader();
+      reader.onerror = function() {
+        fileInput.value = '';
+        alert('파일을 열 수 없습니다. 파일을 사용할 수 있는지 확인한 뒤 다시 선택해 주세요.');
+      };
       reader.onload = function(evt) {
         try {
           var data = new Uint8Array(evt.target.result);
-          var wb = XLSX.read(data, { type: 'array', cellDates: true });
-          var parsed = ExcelManager.parseWorkbook(wb);
-          ExcelManager.openModal(parsed);
+          var options = { type: 'array', cellDates: false, sheetStubs: true, cellFormula: true };
+          if (/\.csv$/i.test(files[0].name) && typeof TextDecoder !== 'undefined') {
+            try { data = new TextDecoder('utf-8', { fatal: true }).decode(data); }
+            catch (badUtf8) { data = new TextDecoder('euc-kr').decode(data); }
+            options.type = 'string';
+            options.raw = true;
+          }
+          ExcelManager.openWorkbook(XLSX.read(data, options));
         } catch (err) {
-          alert('엑셀 파일을 읽는 중 오류가 발생했습니다.');
+          alert('엑셀 파일을 읽을 수 없습니다. 암호나 파일 형식을 확인해 주세요.\n' + (err.message || ''));
           fileInput.value = '';
         }
       };
+
       reader.readAsArrayBuffer(files[0]);
     };
 
@@ -1488,8 +1189,8 @@ var UI = {
 
   setStatus: function(name, rawVal) {
     if (!name) return;
-    var att = Store.getActiveAtt(this.previewOffset);
-    var pl = Store.getActivePl(this.previewOffset);
+    var att = Store.getActiveAtt(this.previewOffset, true);
+    var pl = Store.getActivePl(this.previewOffset, true);
     var val = (typeof rawVal === 'string') ? rawVal.replace(/^\s+|\s+$/g, '') : '';
 
     if (val) att[name] = val;
@@ -1497,7 +1198,7 @@ var UI = {
 
     if (val !== '순찰') delete pl[name];
 
-    Store.save();
+    Store.savePerson(name, this.previewOffset);
     this.closeMenus();
     this.render();
   },
@@ -1541,7 +1242,7 @@ var UI = {
     if (!this.activePlaceTarget) return;
     var name = this.activePlaceTarget.name;
     var placeType = this.activePlaceTarget.placeType;
-    var pl = Store.getActivePl(this.previewOffset);
+    var pl = Store.getActivePl(this.previewOffset, true);
     var currentList = this.getNormalizedPlaces(name, placeType);
     var options = CONFIG.places[placeType] || [];
 
@@ -1570,7 +1271,7 @@ var UI = {
           });
           if (next.length > 0) pl[name] = next;
           else delete pl[name];
-          Store.save();
+          Store.savePerson(name, self.previewOffset);
           self.renderPlaceOptions();
           self.render();
         };
@@ -1598,7 +1299,7 @@ var UI = {
   render: function() {
     var self = this;
     var att = Store.getActiveAtt(this.previewOffset);
-    var groups = Store.getGroups();
+    var groups = Store.getGroups(this.previewOffset);
     var totalCount = 0;
     var presentCount = 0;
 
@@ -1633,7 +1334,7 @@ var UI = {
         section.className = 'group';
         section.innerHTML =
           '<div class="group-head">' +
-            '<h2>' + g.name + '</h2>' +
+            '<h2>' + escapeHtml(g.name) + '</h2>' +
             '<span class="group-count">' + inCount + ' / ' + g.names.length + '명 출근</span>' +
           '</div>';
 
@@ -1659,8 +1360,8 @@ var UI = {
             var card = document.createElement('div');
             card.className = 'person ' + stClass;
             card.innerHTML =
-              '<div class="name">' + name + '</div>' +
-              '<div class="meta-row"><span class="status-text">' + status + '</span>' + placeHtml + '</div>';
+              '<div class="name">' + escapeHtml(name) + '</div>' +
+              '<div class="meta-row"><span class="status-text">' + escapeHtml(status) + '</span>' + placeHtml + '</div>';
 
             card.onclick = function(e) {
               self.openStatusMenu(e || window.event, name, status);
@@ -1752,6 +1453,3 @@ UI.tick();
 UI.render();
 setInterval(function() { UI.tick(); }, 1000);
 Sync.start();
-</script>
-</body>
-</html>
